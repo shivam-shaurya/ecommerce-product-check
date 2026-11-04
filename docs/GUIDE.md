@@ -521,7 +521,9 @@ Mask confidence vs true IoU:
 - [x] **Phase 5 — Auto-fix + re-verify:** border, white balance (background vs gray-world), background whitening (confidence-gated), gamma/stretch/CLAHE, Gaussian/median/bilateral/NLM, unsharp masking, reframe, 4 interpolations; order experiment; end-to-end fix success rate
 - [x] **Phase 6 — Report card + CLI + demo:** JSON + evidence + one-page panel; `python -m shelfready inspect … --fix`; Streamlit (stage tabs, profile comparison, batch, holdout labelling)
 - [x] **Phase 7 — Evaluation & failure analysis:** severity curves, runtime/memory benchmark, 8 rule-selected failure cases with cause and remedy, synthetic-vs-real gap (segmentation; decisions waiting for labels)
-- [ ] Phase 8 — Submission packaging
+- [x] **Phase 8 — Submission packaging:** README (problem, USPs, quick start, generated results, limitations, licences, disclaimer), block-diagram PNG, `run_all.py` (+ `--quick`), report + slides outlines, 34 viva questions. **Verified 2026-11-05: fresh clone → install → `pytest` (95 passed, 3 skipped: they need trained models) → `run_all.py --quick` finished every step in 8 min.**
+
+**Definition of Done (PROJECT_BRIEF §14):** all items met except **"Real-world holdout evaluated"**. The 103 holdout photos and the labelling tools are ready, but the labels have to come from you.
 
 **Waiting on you:**
 1. Copy the two course PDFs into `docs/course/`.
