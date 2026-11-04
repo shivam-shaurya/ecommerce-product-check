@@ -200,8 +200,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--results", type=Path, default=ROOT / "results")
     ap.add_argument("--guide", type=Path, default=ROOT / "docs" / "GUIDE.md")
     args = ap.parse_args(argv)
-    update_guide(args.guide, build_snapshot(args.results))
+    snap = build_snapshot(args.results)
+    update_guide(args.guide, snap)
     print(f"Updated results snapshot in {args.guide}")
+    readme = ROOT / "README.md"
+    if args.guide == ROOT / "docs" / "GUIDE.md" and START in readme.read_text(encoding="utf-8"):
+        update_guide(readme, snap)
+        print(f"Updated results snapshot in {readme}")
     return 0
 
 

@@ -18,6 +18,7 @@ from sklearn.decomposition import PCA
 from sklearn.metrics import roc_auc_score
 
 from shelfready.config import PROJECT_ROOT as ROOT
+from shelfready.config import manifest
 from shelfready.config import list_profiles, load_config, load_profile, set_seed
 from shelfready.decide.calibrate import choose_threshold, decision_metrics, flags, operating_curve
 from shelfready.decide.models import PerDefectModel, gbm_factory, logreg_factory
@@ -68,7 +69,7 @@ def main(argv: list[str] | None = None) -> int:
     set_seed(seed)
     tag = "_quick" if args.quick else ""
     feats = pd.read_parquet(ROOT / "data" / "features" / f"features{tag}.parquet")
-    synth_man = pd.read_csv(ROOT / "data" / "manifests" / "synthetic.csv")[["image_id", "cutoff"]]
+    synth_man = pd.read_csv(manifest("synthetic", args.quick))[["image_id", "cutoff"]]
     feats = feats.merge(synth_man, on="image_id", how="left")
     feats["cutoff"] = feats["cutoff"].fillna(False).astype(bool)
     fcols = [c for c in feats.columns if c.split("_")[0] in FEATURE_PREFIXES and not c.startswith("ms_")]
@@ -192,8 +193,10 @@ def main(argv: list[str] | None = None) -> int:
               "clean_quantiles": {k: [float(clean_train[k].quantile(q)) for q in (0.01, 0.5, 0.99)] for k in fcols}}
     if hasattr(model, "factory"):
         model.factory = None  # the trained models do not need their (unpicklable, local) factory
-    if not args.quick:
-        joblib.dump(bundle, ROOT / "data" / "models" / "inspector.joblib")
+    bundle_path = ROOT / "data" / "models" / "inspector.joblib"
+    if not args.quick or not bundle_path.exists():  # quick run on a fresh clone still needs a model to inspect with
+        bundle_path.parent.mkdir(parents=True, exist_ok=True)
+        joblib.dump(bundle, bundle_path)
     print("deployment model (best val macro-F1):", deploy)
 
     res_dir = ROOT / "results" / ("quick" if args.quick else "")

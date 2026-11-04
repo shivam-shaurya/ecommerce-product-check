@@ -26,6 +26,7 @@ from sklearn.metrics import roc_auc_score
 from tqdm import tqdm
 
 from shelfready.config import PROJECT_ROOT as ROOT
+from shelfready.config import manifest
 from shelfready.config import load_config, set_seed
 from shelfready.io import make_working_copy, read_image, write_image
 from shelfready.measure.pipeline import measure_all
@@ -114,7 +115,7 @@ def main(argv: list[str] | None = None) -> int:
     set_seed(cfg["seed"])
     side = cfg["preprocess"]["working_longest_side"]
     man = ROOT / "data" / "manifests"
-    synth = pd.read_csv(man / "synthetic.csv").assign(source="synthetic")
+    synth = pd.read_csv(manifest("synthetic", args.quick)).assign(source="synthetic")
     hold = pd.read_csv(man / "real_holdout.csv", keep_default_na=False)
     hold = hold.assign(source="real_holdout", split="real_holdout", is_clean=False, n_defects=-1, params="{}",
                        defects="", variant=0, source_id=hold["image_id"])

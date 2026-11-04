@@ -69,6 +69,14 @@ def resolve_path(cfg: dict[str, Any], key: str) -> Path:
     return PROJECT_ROOT / cfg["paths"][key]
 
 
+def manifest(name: str, quick: bool = False) -> Path:
+    """Path of a dataset manifest. --quick runs use the *_quick variants written by build_dataset.py --quick
+    (clean, synthetic); finegrain and the real holdout are always complete."""
+    if quick and name in ("clean", "synthetic", "curation"):
+        name = f"{name}_quick"
+    return PROJECT_ROOT / "data" / "manifests" / f"{name}.csv"
+
+
 def set_seed(seed: int) -> None:
     """Seed Python, NumPy and (if installed) PyTorch so runs are reproducible."""
     os.environ["PYTHONHASHSEED"] = str(seed)

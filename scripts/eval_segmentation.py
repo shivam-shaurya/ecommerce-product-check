@@ -30,6 +30,7 @@ from sklearn.metrics import roc_auc_score
 from tqdm import tqdm
 
 from shelfready.config import PROJECT_ROOT as ROOT
+from shelfready.config import manifest
 from shelfready.config import load_config, set_seed
 from shelfready.data.synth_defects import d06_non_white_bg
 from shelfready.io import make_working_copy, read_image, write_image
@@ -251,8 +252,8 @@ def main(argv: list[str] | None = None) -> int:
     tag = "quick" if args.quick else ""
     res, fig = ROOT / "results" / tag, ROOT / cfg["paths"]["figures"] / tag
     res.mkdir(parents=True, exist_ok=True)
-    clean = pd.read_csv(man / "clean.csv")
-    synth = pd.read_csv(man / "synthetic.csv")
+    clean = pd.read_csv(manifest("clean", args.quick))
+    synth = pd.read_csv(manifest("synthetic", args.quick))
     fg = pd.read_csv(man / "finegrain.csv")
     rng = np.random.default_rng(seed)
 
@@ -275,7 +276,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.quick:
         test_items = [it for s in ("composites", "clean", "degraded", "finegrain")
                       for it in pick([i for i in test_items if i["set"] == s], 8)]
-    df = evaluate(test_items, seg, s1_tuned, side, ROOT / "data" / "masks_pred", not args.quick, args.workers)
+    # masks are always cached: select_segmenter.py scores the hybrid from them
+    df = evaluate(test_items, seg, s1_tuned, side, ROOT / "data" / "masks_pred", True, args.workers)
     df.to_csv(res / "segmentation_per_image.csv", index=False)
     n_time = 4 if args.quick else 16
     tm = timing([it for s in ("composites", "clean", "degraded", "finegrain")

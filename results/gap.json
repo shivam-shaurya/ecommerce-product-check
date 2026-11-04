@@ -1,0 +1,42 @@
+{
+  "meta": {
+    "generated_utc": "2026-11-04T21:38:48+00:00",
+    "seed": 42,
+    "versions": {
+      "python": "3.12.16",
+      "platform": "Windows-11-10.0.26300-SP0",
+      "numpy": "2.5.4",
+      "opencv-python": "5.0.0.93",
+      "scikit-image": "0.26.0",
+      "scipy": "1.18.1",
+      "pandas": "3.1.1",
+      "scikit-learn": "1.9.1",
+      "lightgbm": "4.7.0",
+      "torch": "2.15.0+cpu",
+      "torchvision": "0.29.2+cpu",
+      "matplotlib": "3.11.2",
+      "pyyaml": "6.0.3"
+    }
+  },
+  "segmentation_iou_hybrid": {
+    "synthetic_composites": 0.9100262943990881,
+    "real_finegrain": 0.5792787162983719
+  },
+  "segmentation_iou_by_real_background": {
+    "near-white border": {
+      "S1": 0.8811826367402281,
+      "S1_white": 0.8288186704977673,
+      "S2": 0.8343979885451465,
+      "S3": 0.8986889787833586,
+      "S3_full": 0.902846650326074
+    },
+    "other background": {
+      "S1": 0.1641946589329662,
+      "S1_white": 0.12483506424221524,
+      "S2": 0.30709603132076185,
+      "S3": 0.4912113758940694,
+      "S3_full": 0.48361556212672024
+    }
+  },
+  "decision": "not run yet \u2014 holdout not labelled (scripts/label_holdout.py or the Streamlit page)"
+}

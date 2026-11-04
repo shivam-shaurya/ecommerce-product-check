@@ -1,0 +1,125 @@
+{
+  "meta": {
+    "generated_utc": "2026-11-04T21:38:48+00:00",
+    "seed": 42,
+    "versions": {
+      "python": "3.12.16",
+      "platform": "Windows-11-10.0.26300-SP0",
+      "numpy": "2.5.4",
+      "opencv-python": "5.0.0.93",
+      "scikit-image": "0.26.0",
+      "scipy": "1.18.1",
+      "pandas": "3.1.1",
+      "scikit-learn": "1.9.1",
+      "lightgbm": "4.7.0",
+      "torch": "2.15.0+cpu",
+      "torchvision": "0.29.2+cpu",
+      "matplotlib": "3.11.2",
+      "pyyaml": "6.0.3"
+    }
+  },
+  "n_cases": 8,
+  "cases": [
+    {
+      "title": "Text/watermark missed",
+      "selection_rule": "first severity-3 text image the deployed model did not flag",
+      "image": "src_51AYuYE6l0L_v5",
+      "values": {
+        "D09 score": 0.123,
+        "bg stroke density": 0.0
+      },
+      "cause": "The overlay sits on the product (products fill ~90% of the frame) or is absorbed into the product mask, so 'text on background' measures see almost nothing; packaging text makes 'text anywhere' useless.",
+      "remedy": "Learned text detector (C7, EasyOCR) restricted to non-packaging regions; synthetic overlays with more variety.",
+      "verdict": "PASS"
+    },
+    {
+      "title": "Exposure defect missed",
+      "selection_rule": "first severity\u22652 exposure image not flagged",
+      "image": "src_510tpsjC8YL_v3",
+      "values": {
+        "product mean L*": 74.4,
+        "D03 score": 0.467
+      },
+      "cause": "A product's brightness depends mostly on its own colour; without a reference, an under-exposed light product looks like a correctly exposed dark one. Synthetic gamma also leaves the white background unchanged.",
+      "remedy": "Use the background (or a grey card) as an exposure reference; realistic exposure simulation that also darkens the background.",
+      "verdict": "PASS"
+    },
+    {
+      "title": "False reject of a clean image",
+      "selection_rule": "first clean test image with any flag",
+      "image": "src_51q9pk1hSPL_v3",
+      "values": {
+        "flags": [
+          "QLT-BLUR"
+        ],
+        "top score": "D01"
+      },
+      "cause": "A clean product whose own appearance resembles a defect (e.g. a matte/soft-textured or very light product reads as blurred, low-contrast or non-white).",
+      "remedy": "Per-category clean references; calibrate per defect instead of one shared threshold.",
+      "verdict": "AUTO_FIX"
+    },
+    {
+      "title": "Light product on white: learned mask fails",
+      "selection_rule": "lowest U\u00b2-Net IoU among light products on white (test)",
+      "image": "src_71+f6gXShVL_v1",
+      "values": {
+        "U\u00b2-Net IoU": 0.191,
+        "hybrid used S1": false
+      },
+      "cause": "White-on-white has almost no colour contrast; the saliency network loses thin or pale parts.",
+      "remedy": "The hybrid falls back to S1 + Canny edges when they agree; add shadow/edge cues or a higher-resolution model.",
+      "verdict": "AUTO_FIX"
+    },
+    {
+      "title": "Cluttered real photo",
+      "selection_rule": "lowest U\u00b2-Net IoU on the real finegrain photos",
+      "image": "C:\\Users\\shiva\\Downloads\\DIP project\\data\\raw\\finegrain\\images\\fg_0e78888490.png",
+      "values": {
+        "U\u00b2-Net IoU": 0.0,
+        "mask confidence": 0.16
+      },
+      "cause": "Real user photos contain several salient objects; 'the product' is ambiguous without a prompt.",
+      "remedy": "Correctly rejected as not auto-fixable (low confidence); a promptable segmenter could target the listed product.",
+      "verdict": "REJECT"
+    },
+    {
+      "title": "Auto-fix fails re-verification",
+      "selection_rule": "first test image fixed but still failing re-inspection",
+      "image": "src_51AYuYE6l0L_v4",
+      "values": {
+        "flagged": "D02",
+        "still violating": "D04"
+      },
+      "cause": "After the fix (denoise_median) for D02, re-inspection still finds D04: the fix either created it (filters also flatten fine texture or enlarge small products) or uncovered a defect the first inspection missed.",
+      "remedy": "This is the re-verify loop working as intended: the seller gets REJECT with the remaining reason, not a bad image.",
+      "verdict": "AUTO_FIX"
+    },
+    {
+      "title": "Fix passes but moves away from the original",
+      "selection_rule": "largest PSNR drop among fixed test images",
+      "image": "src_71sfTsON-XL_v4",
+      "values": {
+        "PSNR before": 60.0,
+        "PSNR after": 23.3,
+        "flagged": "D03",
+        "true defects": "none"
+      },
+      "cause": "The input was already identical to its clean reference: D03 was a false flag, and the unnecessary fix (gamma_exposure) moved the image away from the original while still passing.",
+      "remedy": "Fix only what was flagged with high confidence; show before/after to the seller for approval.",
+      "verdict": "AUTO_FIX"
+    },
+    {
+      "title": "Good mask, but not trusted for whitening",
+      "selection_rule": "best U\u00b2-Net IoU on a striped/noise background (test composites)",
+      "image": "C:\\Users\\shiva\\Downloads\\DIP project\\data\\seg_bench\\test\\src_51A+TyQArgL_stripes.png",
+      "values": {
+        "U\u00b2-Net IoU": 0.997,
+        "mask confidence": 0.43,
+        "verdict": "REJECT"
+      },
+      "cause": "Confidence comes from agreement with the classical S1, which fails on textured backgrounds; the system therefore refuses to whiten even when the learned mask is right (conservative by design).",
+      "remedy": "A confidence signal independent of S1 (e.g. U\u00b2-Net matte sharpness, or test-time augmentation agreement).",
+      "verdict": "REJECT"
+    }
+  ]
+}

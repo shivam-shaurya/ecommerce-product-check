@@ -90,6 +90,8 @@ def fetch_abo(raw_root: Path, cfg: dict, seed: int, manifest_path: Path) -> pd.D
     raw_dir = raw_root / "abo"
     df = load_abo_metadata(raw_dir, cfg)
     cand = sample_candidates(df, cfg["n_candidates"], cfg["max_per_product_type"], cfg["min_longest_side"], seed)
+    if cfg.get("n_candidates_download"):  # --quick: same seeded sample, only its first rows are fetched
+        cand = cand.head(cfg["n_candidates_download"])
     cand["url"] = cfg["base_url"] + "/images/original/" + cand["path"]
     cand["local_path"] = [str(Path("data/raw/abo/images") / f"{i}.jpg") for i in cand["image_id"]]
     root = raw_root.parents[1]

@@ -1,7 +1,9 @@
 """Reproduce every result in the project from a fresh clone.
 
-Each phase adds its step here. Phase 0: only the results snapshot exists.
-Usage: python scripts/run_all.py [--quick]
+Full run (≈ 1.5–2 h on a laptop CPU, ~1.3 GB download): python scripts/run_all.py
+Quick run (≈ 15–25 min, ~0.45 GB download): python scripts/run_all.py --quick
+  --quick builds a 30-source subset and writes to results/quick/ and reports/figures/quick/,
+  so the committed full results are never overwritten. Full-only steps are skipped.
 """
 
 from __future__ import annotations
@@ -10,24 +12,26 @@ import argparse
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-# Steps that accept --quick (doc updaters always read the full results)
-QUICK_STEPS = ("build_dataset.py", "eval_segmentation.py", "select_segmenter.py", "extract_features.py",
-               "eval_decision.py", "eval_restoration.py")
+PY = sys.executable
 
-# (name, command, implemented?) — later phases flip their steps to True.
-STEPS: list[tuple[str, list[str], bool]] = [
-    ("data (Phase 1)", [sys.executable, "scripts/build_dataset.py"], True),
-    ("dataset card counts", [sys.executable, "scripts/update_dataset_card.py"], True),
-    ("segmentation eval (Phase 2)", [sys.executable, "scripts/eval_segmentation.py", "--workers", "6"], True),
-    ("hybrid segmenter choice (Phase 2)", [sys.executable, "scripts/select_segmenter.py", "--workers", "6"], True),
-    ("measurements (Phase 3)", [], False),
-    ("decision eval (Phase 4)", [], False),
-    ("restoration eval (Phase 5)", [], False),
-    ("figures (Phase 7)", [], False),
-    ("results snapshot", [sys.executable, "scripts/update_results_snapshot.py"], True),
+# (name, command, runs in --quick?, passes --quick?)
+STEPS: list[tuple[str, list[str], bool, bool]] = [
+    ("Phase 1  dataset (download, curate, GT masks, synthesise, split)", [PY, "scripts/build_dataset.py"], True, True),
+    ("Phase 1  dataset card counts", [PY, "scripts/update_dataset_card.py"], False, False),
+    ("Phase 2  segmentation eval (C2)", [PY, "scripts/eval_segmentation.py", "--workers", "6"], True, True),
+    ("Phase 2  hybrid segmenter (τ on val)", [PY, "scripts/select_segmenter.py", "--workers", "6"], True, True),
+    ("Phase 3  features + measurement validation", [PY, "scripts/extract_features.py", "--workers", "6"], True, True),
+    ("Phase 4  decision layer (C1, C3)", [PY, "scripts/eval_decision.py"], True, True),
+    ("Phase 5  mask-confidence calibration", [PY, "scripts/calibrate_mask_confidence.py", "--workers", "6"], False, False),
+    ("Phase 5  restoration (C4, C6, loop)", [PY, "scripts/eval_restoration.py", "--workers", "6"], True, True),
+    ("Phase 6  demo samples", [PY, "scripts/make_samples.py"], False, False),
+    ("Phase 7  runtime benchmark", [PY, "scripts/benchmark_runtime.py"], True, True),
+    ("Phase 7  severity curves, failure gallery, gap", [PY, "scripts/make_figures.py"], False, False),
+    ("results snapshot → docs/GUIDE.md + README.md", [PY, "scripts/update_results_snapshot.py"], True, False),
 ]
 
 
@@ -35,15 +39,17 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--quick", action="store_true", help="Small subset for a fast end-to-end check.")
     args = ap.parse_args(argv)
-    for name, cmd, ready in STEPS:
-        if not ready:
-            print(f"[skip] {name}: not implemented yet")
+    env = {**os.environ, "PYTHONPATH": str(ROOT / "scripts")}  # scripts import helpers from each other
+    t_all = time.perf_counter()
+    for name, cmd, in_quick, takes_quick in STEPS:
+        if args.quick and not in_quick:
+            print(f"[skip] {name} (full run only)")
             continue
-        print(f"[run ] {name}")
-        # Only steps that build data/results take --quick; doc updaters always read the full results
-        quick = ["--quick"] if args.quick and any(c.endswith(QUICK_STEPS) for c in cmd) else []
-        env = {**os.environ, "PYTHONPATH": str(ROOT / "scripts")}  # scripts import helpers from each other
-        subprocess.run(cmd + quick, cwd=ROOT, check=True, env=env)
+        print(f"[run ] {name}", flush=True)
+        t = time.perf_counter()
+        subprocess.run(cmd + (["--quick"] if args.quick and takes_quick else []), cwd=ROOT, check=True, env=env)
+        print(f"       done in {time.perf_counter() - t:.0f}s", flush=True)
+    print(f"all steps finished in {(time.perf_counter() - t_all) / 60:.1f} min")
     return 0
 
 

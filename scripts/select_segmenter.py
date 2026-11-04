@@ -22,6 +22,7 @@ from tqdm import tqdm
 
 from eval_segmentation import (_worker_init, build_composites, finegrain_items, load_pair, synthetic_items)
 from shelfready.config import PROJECT_ROOT as ROOT
+from shelfready.config import manifest
 from shelfready.config import load_config
 from shelfready.segment.classical import segment_classical
 from shelfready.segment.learned import segment_learned
@@ -54,7 +55,7 @@ def main(argv: list[str] | None = None) -> int:
     seg_json = json.loads((res_dir / "segmentation.json").read_text(encoding="utf-8"))
     s1_cfg = {**seg["s1"], **seg_json["s1_selected"]}
     man = ROOT / "data" / "manifests"
-    clean, synth = pd.read_csv(man / "clean.csv"), pd.read_csv(man / "synthetic.csv")
+    clean, synth = pd.read_csv(manifest("clean", args.quick)), pd.read_csv(manifest("synthetic", args.quick))
 
     # ---- choose τ on val
     val = build_composites(clean, "val", cfg["defects"], seed) + synthetic_items(synth, clean, "val")

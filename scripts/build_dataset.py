@@ -60,10 +60,14 @@ def main(argv: list[str] | None = None) -> int:
     print("[1/6] download (cached)")
     fg = fetch_finegrain(ROOT, cfg["sources"]["finegrain"]["parquet_url"], man / "finegrain.csv")
     abo_cfg = dict(cfg["sources"]["abo"])
-    cand = fetch_abo(ROOT / "data" / "raw", abo_cfg, seed, man / "abo_candidates.csv")
     target = cfg["dataset"]["target_clean_images"]
+    if args.quick:  # quick: only the first 120 candidates are downloaded (same seeded sample, so cache is shared)
+        abo_cfg["n_candidates_download"] = 120
+        target = cfg["dataset"]["quick_sources"]
+    cand = fetch_abo(ROOT / "data" / "raw", abo_cfg, seed,
+                     man / ("abo_candidates_quick.csv" if args.quick else "abo_candidates.csv"))
     if args.quick:
-        cand, target = cand.head(120), cfg["dataset"]["quick_sources"]
+        cand = cand.head(120)
 
     print("[2/6] curate + GT masks + clean references")
     curated = curate(cand, ROOT, cfg, target, seed)

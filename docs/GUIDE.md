@@ -21,17 +21,20 @@ uv venv --python 3.12 .venv          # or: python -m venv .venv  (Python 3.10-3.
 pip install -r requirements-torch-cpu.txt   # step 1: CPU-only torch from the PyTorch index
 pip install -r requirements.txt             # step 2: everything else from PyPI + this package (editable)
 ```
-Everyday commands:
+Everyday commands (approximate times on the development laptop; measured per-stage times are in the Results snapshot, `results/runtime.json`):
 | Command | What you should see | Time |
 |---|---|---|
-| `pytest -q` | all tests pass | a few seconds |
-| `python -m shelfready --help` | the list of commands | instant |
-| `python -m shelfready profiles` | the three profile names | instant |
-| `python scripts/run_all.py --quick` | each pipeline step; later phases are "skip" until implemented | instant (Phase 0) |
-| `streamlit run app/streamlit_app.py` | the demo app | not built yet (Phase 6) |
+| `pytest -q` | all tests pass (2 end-to-end tests skip until models exist) | ~1 min |
+| `python -m shelfready inspect data/samples --fix --out out/demo` | one folder per image (`report.json`, `panel.png`, `evidence/`, `fixed.png`) + `out/demo/summary.csv` | ~1–2 s per image |
+| `streamlit run app/streamlit_app.py` | the demo in your browser: Inspect · Compare profiles · Batch · Label real holdout | first image ~5 s (models load), then ~1–2 s |
+| `python scripts/label_holdout.py` | terminal labelling of the real holdout (the Streamlit page does the same) | ~30–45 min for 103 images |
+| `python scripts/run_all.py --quick` | every step on a 30-source subset → `results/quick/` | ~15–25 min (first time includes ~0.45 GB download) |
+| `python scripts/run_all.py` | the full pipeline → `results/`, `reports/figures/`, guide + README snapshot | ~1.5–2 h (first time includes ~1.3 GB download) |
+
+**After labelling the real holdout**, run `python scripts/extract_features.py --workers 6`, then `python scripts/eval_decision.py`, then `python scripts/make_figures.py`, then `python scripts/update_results_snapshot.py`. That fills in the real-holdout rows and the synthetic-vs-real gap.
 
 ## 3. Pipeline at a glance
-Diagram source: `docs/figures/pipeline.mmd` (exported to PNG in Phase 8).
+Diagram: `docs/figures/pipeline.png` (drawn by `scripts/draw_pipeline.py`; text version in `docs/figures/pipeline.mmd`).
 - **Preprocess:** make a working copy at a fixed size and convert to Lab (colour), HSV (saturation) and grayscale (sharpness, noise, text).
 - **Segment:** find which pixels are the product (thresholding + morphology, GrabCut, or a learned model) and give the mask a confidence score.
 - **Measure:** compute sharpness, noise, exposure, contrast, colour cast, background whiteness, framing, resolution, text and borders, both globally (baseline) and on the product/background regions (improved).
@@ -287,7 +290,26 @@ Results: Results snapshot and `reports/figures/measure_validation.png`.
   - **Batch:** images or a zip, with a CSV download.
   - **Label real holdout:** sliders per defect; saves to `data/manifests/real_holdout.csv`.
 
-_Modules added in later phases: evaluation figures + failure gallery (7)._
+### 4.15 Evaluation and failure analysis — `scripts/make_figures.py`, `benchmark_runtime.py` (Phase 7)
+- **Severity curves** (`reports/figures/severity_curves.png`): detection rate at severities 1, 2 and 3 for every defect, comparing B0, B1 and the deployed model. Each point covers only about 8–23 test images, so read the trends, not the decimals.
+  - Severe defects are usually caught more often than mild ones. Mild blur is the exception: the learned model catches it better than the rules at every severity.
+  - B1 beats B0 most visibly for colour cast and noise.
+  - Text and exposure stay low at every severity.
+- **Runtime and memory** (`results/runtime.json`): 100 test images run one at a time in one process, timing preprocessing, segmentation, measurement, the decision model, and fix + re-inspection when needed. Peak memory is about 1 GB, mainly the two neural networks: U²-Net and ResNet-18. The **images per minute** figure is in the Results snapshot.
+- **Failure gallery** (`reports/figures/failure_gallery.png`, `results/failure_gallery.json`): 8 failures, each **selected automatically by a rule** (for example "first severity-3 text image the model did not flag", or "lowest U²-Net IoU on a real photo"), so they aren't cherry-picked. Each one shows the measured values, the likely cause and a remedy:
+  1. **Text missed:** a bold overlay is absorbed into the product mask, and packaging text hides it.
+  2. **Exposure missed:** product colour is confused with exposure.
+  3. **False reject:** a white, low-texture cabinet reads as blurred.
+  4. **Light, printed packaging:** the learned mask fails badly (IoU shown in the figure) and S1 disagrees, so the hybrid trusts the wrong one.
+  5. **Cluttered real photo:** correctly rejected because the mask has low confidence.
+  6. **A fix that fails re-verification:** denoising leaves the image flagged as low-contrast, so it's rejected with that reason.
+  7. **A false flag on a clean image, followed by an unnecessary gamma fix:** it still "passes", but it has moved away from the original. Compliance is not the same as fidelity.
+  8. **Over-cautious confidence:** a perfect learned mask on stripes is still not trusted, because confidence depends on S1.
+- **Synthetic vs real gap** (`results/gap.json`):
+  - **Segmentation** quality drops sharply from synthetic composites to real photos, mostly on cluttered user photos (real packshots on white are fine).
+  - **Decisions:** the real-holdout comparison is *not run yet*, because it needs your labels. Once they exist, `python scripts/eval_decision.py` reports real-holdout metrics automatically, and `make_figures.py` puts them next to the synthetic ones.
+
+**What this means for the project (the honest conclusion):** ShelfReady is strong on the checks that are about the **background, framing, resolution, borders, colour cast and noise**, which are exactly the ones product-aware measurement makes possible. It is weak on **text** and **exposure**, where a single image has no reliable reference. The fix loop is safe by design: anything it can't verify is rejected with a reason instead of being shipped.
 
 ## 5. Data
 Full details are in `docs/DATASET.md`, the dataset card. Its counts are generated from `results/dataset_stats.json`.
@@ -321,6 +343,15 @@ Deployment model (chosen on val): **M3 fusion GBM (DIP + CNN)**.
 
 _*ms = segmentation + measurement (timed inside 6 parallel workers, an upper bound) + model._
 
+**`results/failure_gallery.json`** (generated 2026-11-04T21:38:48+00:00)
+
+8 automatically selected failure cases (figure `reports/figures/failure_gallery.png`): Text/watermark missed; Exposure defect missed; False reject of a clean image; Light product on white: learned mask fails; Cluttered real photo; Auto-fix fails re-verification; Fix passes but moves away from the original; Good mask, but not trusted for whitening.
+
+**`results/gap.json`** (generated 2026-11-04T21:38:48+00:00)
+
+Hybrid segmentation IoU: synthetic composites 0.910 vs real photos 0.579.
+Decision on real holdout: not run yet — holdout not labelled (scripts/label_holdout.py or the Streamlit page)
+
 **`results/measure_validation.json`** (generated 2026-11-04T21:01:21+00:00)
 
 2503 images featurised, 75 features. Train+val images that are clean or carry only the checked defect:
@@ -342,6 +373,72 @@ _*ms = segmentation + measurement (timed inside 6 parallel workers, an upper bou
 | text: candidate area | 665 | +0.075 | 0.554 | +0.145 | 0.577 |
 | text: stroke density | 665 | +0.063 | 0.550 | +0.260 | 0.609 |
 | border: band width | 672 | +1.000 | 1.000 | +1.000 | 1.000 |
+
+**`results/restoration.json`** (generated 2026-11-04T21:33:34+00:00)
+
+C4/C6 — mean PSNR (dB) / SSIM vs the exact clean reference, test images with one defect (oracle type):
+
+| defect | method | PSNR | SSIM | ms | n |
+|---|---|---|---|---|---|
+| D01 | (degraded, no fix) | 32.76 | 0.929 | 0 | 25 |
+| D01 | unsharp amount 0.5 | 33.46 | 0.932 | 57 | 25 |
+| D01 | unsharp amount 1.0 | 34.04 | 0.934 | 56 | 25 |
+| D01 | unsharp amount 2.0 | 34.54 | 0.935 | 57 | 25 |
+| D02 gaussian | (degraded, no fix) | 28.64 | 0.548 | 0 | 7 |
+| D02 gaussian | auto (median if impulses else NLM) | 34.16 | 0.950 | 800 | 7 |
+| D02 gaussian | bilateral | 31.58 | 0.732 | 19 | 7 |
+| D02 gaussian | gaussian | 32.04 | 0.900 | 1 | 7 |
+| D02 gaussian | median | 33.85 | 0.832 | 2 | 7 |
+| D02 gaussian | nlm | 34.16 | 0.950 | 808 | 7 |
+| D02 salt_pepper | (degraded, no fix) | 19.87 | 0.552 | 0 | 11 |
+| D02 salt_pepper | auto (median if impulses else NLM) | 34.39 | 0.927 | 202 | 11 |
+| D02 salt_pepper | bilateral | 19.87 | 0.547 | 19 | 11 |
+| D02 salt_pepper | gaussian | 28.58 | 0.678 | 1 | 11 |
+| D02 salt_pepper | median | 38.56 | 0.977 | 2 | 11 |
+| D02 salt_pepper | nlm | 20.29 | 0.572 | 785 | 11 |
+| D03 | (degraded, no fix) | 20.84 | 0.920 | 0 | 17 |
+| D03 | CLAHE | 21.18 | 0.917 | 90 | 17 |
+| D03 | gamma (to clean targets) | 26.21 | 0.948 | 158 | 17 |
+| D03 | stretch | 20.74 | 0.915 | 153 | 17 |
+| D04 | (degraded, no fix) | 26.05 | 0.950 | 0 | 17 |
+| D04 | CLAHE | 25.69 | 0.971 | 85 | 17 |
+| D04 | gamma | 18.30 | 0.901 | 150 | 17 |
+| D04 | stretch (to clean spread) | 28.61 | 0.958 | 176 | 17 |
+| D05 | (degraded, no fix) | 21.39 | 0.988 | 0 | 17 |
+| D05 | gray-world | 25.52 | 0.994 | 51 | 17 |
+| D05 | white patch on background | 34.73 | 0.996 | 78 | 17 |
+| D06 | (degraded, no fix) | 16.03 | 0.904 | 0 | 15 |
+| D06 | whitening, inspection mask | 31.05 | 0.983 | 73 | 15 |
+| D06 | whitening, true mask (upper bound) | 36.11 | 0.992 | 71 | 15 |
+| D08 | bicubic | 38.68 | 0.980 | 3 | 15 |
+| D08 | bilinear | 36.20 | 0.973 | 1 | 15 |
+| D08 | lanczos | 38.97 | 0.980 | 4 | 15 |
+| D08 | nearest | 31.54 | 0.959 | 1 | 15 |
+| D09 | (degraded, no fix) | 25.42 | 0.981 | 0 | 10 |
+| D10 | (degraded, no fix) | 14.28 | 0.936 | 0 | 17 |
+| D10 | paint detected border white | 56.48 | 1.000 | 1 | 17 |
+
+Order experiment (blur + noise): degraded: 29.05 dB / 0.671, denoise → sharpen: 32.17 dB / 0.931, sharpen only: 26.13 dB / 0.450, sharpen → denoise: 29.90 dB / 0.916
+
+Reframing: mean |fill − 0.9| = 0.0004, mean centre offset = 0.037 (n=12).
+
+End-to-end (strict_white_bg, 360 test images): first verdicts {'AUTO_FIX': 137, 'PASS': 130, 'REJECT': 93}, final {'PASS': 130, 'REJECT': 116, 'AUTO_FIXED': 114}. **Fix success rate 0.832** (among truly fixable: 0.836). PSNR 24.26 → 35.46 dB, SSIM 0.910 → 0.971; fixes lowering PSNR: 0.117.
+
+| flagged defect | attempted | success rate |
+|---|---|---|
+| D01 | 17 | 0.706 |
+| D02 | 19 | 0.684 |
+| D03 | 2 | 0.500 |
+| D04 | 22 | 0.955 |
+| D05 | 29 | 0.897 |
+| D06 | 7 | 1.000 |
+| D07 | 22 | 0.682 |
+| D08 | 10 | 1.000 |
+| D10 | 31 | 0.968 |
+
+**`results/runtime.json`** (generated 2026-11-04T21:36:30+00:00)
+
+100 images, sequential, one process (22 logical cores, 16.6 GB RAM): stages preprocess 1 ms, segment 310 ms, measure 648 ms, decide 70 ms; fix + re-inspect 1214 ms when a fix runs (32% of images). Total per image: mean 1437 ms, p95 2603 ms → **41.4 images/minute**; peak memory 1085 MB.
 
 **`results/segmentation.json`** (generated 2026-11-04T20:27:55+00:00)
 
@@ -423,7 +520,7 @@ Mask confidence vs true IoU:
 - [x] **Phase 4 — Decision layer:** verdict policy per profile, B0/B1 rules, M1 GBM (+ global/aware ablation), M2 CNN embeddings, M3 fusion, val calibration, operating curves, C1 + C3 write-up. Real holdout: waiting for labels
 - [x] **Phase 5 — Auto-fix + re-verify:** border, white balance (background vs gray-world), background whitening (confidence-gated), gamma/stretch/CLAHE, Gaussian/median/bilateral/NLM, unsharp masking, reframe, 4 interpolations; order experiment; end-to-end fix success rate
 - [x] **Phase 6 — Report card + CLI + demo:** JSON + evidence + one-page panel; `python -m shelfready inspect … --fix`; Streamlit (stage tabs, profile comparison, batch, holdout labelling)
-- [ ] Phase 7 — Evaluation & failure analysis
+- [x] **Phase 7 — Evaluation & failure analysis:** severity curves, runtime/memory benchmark, 8 rule-selected failure cases with cause and remedy, synthetic-vs-real gap (segmentation; decisions waiting for labels)
 - [ ] Phase 8 — Submission packaging
 
 **Waiting on you:**
@@ -473,6 +570,15 @@ Mask confidence vs true IoU:
 34. **Q: Why are watermarks never removed automatically?** A: A watermark often means the photo belongs to someone else. Erasing it would hide a possible copyright problem, so the right action for a marketplace is to reject it and show the seller where the text is.
 
 ## 10. Change log
+### 2026-11-05 — Phases 7 and 8: evaluation, failure analysis, submission packaging
+- **What changed:**
+  - Added `scripts/make_figures.py` (severity curves, the rule-selected failure gallery, the synthetic-vs-real gap), `scripts/benchmark_runtime.py` (stage times, images/minute, peak memory) and `scripts/draw_pipeline.py` (the block-diagram PNG).
+  - `run_all.py` now runs every phase. `--quick` uses `*_quick` manifests and `results/quick/`, so a fresh clone works without the full data.
+  - Added `config.manifest()`.
+  - Rewrote the README (its results are generated by the snapshot script) and added `docs/REPORT_OUTLINE.md` and `docs/SLIDES_OUTLINE.md`.
+- **Why:** Phases 7 and 8 of PROJECT_BRIEF.md.
+- **How to verify:** `python scripts/make_figures.py`; `python scripts/benchmark_runtime.py`; fresh clone → install → `python scripts/run_all.py --quick`.
+
 ### 2026-11-05 — Phases 5 and 6: auto-fix + re-verify, report card, CLI, demo
 - **What changed:**
   - Added `src/shelfready/fix/` (`white_balance`, `background`, `tone`, `denoise`, `sharpen`, `geometry`, `pipeline`) and `src/shelfready/inspect.py`.

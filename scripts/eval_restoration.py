@@ -25,6 +25,7 @@ from skimage.metrics import peak_signal_noise_ratio, structural_similarity
 from tqdm import tqdm
 
 from shelfready.config import PROJECT_ROOT as ROOT
+from shelfready.config import manifest
 from shelfready.config import load_config, load_profile, set_seed
 from shelfready.data.synth_defects import base_render
 from shelfready.fix.background import whiten_background
@@ -188,14 +189,17 @@ def main(argv=None) -> int:
     set_seed(cfg["seed"])
     import joblib
     targets = joblib.load(ROOT / "data/models/inspector.joblib")["targets"]
-    feats = pd.read_parquet(ROOT / "data/features/features.parquet")
-    man = pd.read_csv(ROOT / "data/manifests/synthetic.csv")
+    feats = pd.read_parquet(ROOT / "data/features" / ("features_quick.parquet" if args.quick else "features.parquet"))
+    man = pd.read_csv(manifest("synthetic", args.quick))
     test = man[man["split"] == "test"].merge(
         feats[["image_id", "noise_sigma_bg", "noise_impulse_bg", "border_width_mean"]], on="image_id")
     single = test[test["n_defects"] == 1]
-    if args.quick:
+    if args.quick:  # only test images that the quick feature run covered (merge above already restricts)
         single = single.groupby("defects").head(1)
         test = test.head(12)
+    if test.empty:
+        print("no featurised test images available — run extract_features.py first")
+        return 1
     (ROOT / "data/fixed").mkdir(parents=True, exist_ok=True)
 
     with ProcessPoolExecutor(args.workers) as ex:
@@ -211,6 +215,8 @@ def main(argv=None) -> int:
     res = ROOT / "results" / ("quick" if args.quick else "")
     fig = ROOT / cfg["paths"]["figures"] / ("quick" if args.quick else "")
     res.mkdir(parents=True, exist_ok=True)
+    if comp.empty:
+        comp = pd.DataFrame(columns=["defect", "method", "psnr", "ssim", "ms", "fill_after", "offset_after"])
     photometric = comp.dropna(subset=["psnr"]) if "psnr" in comp else comp.iloc[0:0]
     c4 = {d: {m: {"psnr": float(x["psnr"].mean()), "ssim": float(x["ssim"].mean()), "ms": float(x["ms"].mean()),
                   "n": int(len(x))} for m, x in g.groupby("method")} for d, g in photometric.groupby("defect")}
