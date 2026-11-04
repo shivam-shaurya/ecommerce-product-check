@@ -1,0 +1,7 @@
+# CPU-only PyTorch, installed FIRST and from its own index:
+#   pip install -r requirements-torch-cpu.txt
+# Kept separate so the main requirements.txt resolves only from PyPI
+# (mixing indexes makes uv pick the wrong index for packages like tqdm).
+--index-url https://download.pytorch.org/whl/cpu
+torch==2.15.0+cpu
+torchvision==0.29.2+cpu

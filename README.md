@@ -15,6 +15,7 @@ Marketplaces require main product images to follow visual rules: a pure white ba
 ## Quick start
 ```powershell
 uv venv --python 3.12 .venv; .venv\Scripts\activate
+pip install -r requirements-torch-cpu.txt   # CPU-only torch
 pip install -r requirements.txt
 pytest -q
 python -m shelfready --help
