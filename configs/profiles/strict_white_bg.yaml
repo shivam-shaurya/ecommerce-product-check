@@ -1,0 +1,14 @@
+name: strict_white_bg
+note: "Illustrative main-image profile modelled on publicly available seller image guidelines. Not an official rule of any marketplace."
+background: {required: pure_white, white_delta_e_max: 3.0, min_white_fraction: 0.97}
+framing:    {min_fill_ratio: 0.85, max_center_offset: 0.10, allow_edge_cutoff: false}
+resolution: {min_longest_side: 1000, hard_min_longest_side: 500}
+content:    {allow_text: false, allow_border: false}
+quality:
+  sharpness_min: calibrated        # filled from validation calibration (Phase 4)
+  noise_sigma_max: calibrated
+  clip_fraction_max: 0.02
+  color_cast_ab_max: calibrated
+fix_policy:
+  auto_fix: [NON_WHITE_BG, COLOR_CAST, EXPOSURE, LOW_CONTRAST, NOISE, BLUR_mild, FRAMING, BORDER, LOW_RES]
+  never_fix: [TEXT_WATERMARK]

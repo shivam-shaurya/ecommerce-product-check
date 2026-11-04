@@ -1,0 +1,9 @@
+flowchart LR
+  A[Input image] --> B[Preprocess<br/>working copy · Lab / HSV / gray]
+  B --> C[Product segmentation<br/>classical · GrabCut · U²-Net<br/>+ morphology + confidence]
+  C --> D[Product-aware measurements<br/>sharpness · noise · exposure · contrast<br/>colour cast · background · framing<br/>resolution · text · border]
+  D --> E[Decision layer<br/>rules · GBM · CNN · fusion<br/>+ marketplace profile]
+  E -->|PASS| R[Report card + evidence maps]
+  E -->|FIXABLE| F[Auto-fix<br/>border crop · bg whitening · white balance<br/>tone · denoise · sharpen · reframe · upscale]
+  F --> G[Re-verify] --> R
+  E -->|REJECT| R

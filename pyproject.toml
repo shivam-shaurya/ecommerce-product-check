@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shelfready"
+version = "0.0.1"
+description = "Automated e-commerce image quality & compliance inspector (DIP course project HSR-AIML-056)"
+requires-python = ">=3.10,<3.13"
+
+[project.scripts]
+shelfready = "shelfready.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

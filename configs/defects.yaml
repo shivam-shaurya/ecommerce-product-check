@@ -1,0 +1,76 @@
+# Synthetic defect generator parameters (PROJECT_BRIEF.md section 7.2).
+# Values are the brief's starting points; tune here, never in code.
+# Severity: 1 = mild, 2 = moderate, 3 = severe.
+
+mix:
+  clean_fraction: 0.28            # untouched images, used to measure false rejects
+  single_defect_fraction: 0.50
+  two_defect_fraction: 0.22
+
+defects:
+  D01:
+    name: BLUR
+    tier: MUST
+    gaussian_sigma: {1: 1.5, 2: 3.0, 3: 5.0}
+    motion_kernel_px: {1: 7, 2: 15, 3: 25}
+    fixable_severities: [1]
+  D02:
+    name: NOISE
+    tier: MUST
+    gaussian_sigma_255: {1: 8, 2: 15, 3: 25}
+    salt_pepper_fraction: {1: 0.01, 2: 0.03, 3: 0.06}
+    fixable_severities: [1, 2]
+  D03:
+    name: EXPOSURE
+    tier: MUST
+    under_gamma: {1: 1.5, 2: 2.0, 3: 2.8}        # out = in ** gamma (darkens for gamma > 1)
+    over_gamma: {1: 0.7, 2: 0.5, 3: 0.35}        # brightens; severe level also clips highlights
+    over_gain: {1: 1.0, 2: 1.1, 3: 1.25}
+    fixable_severities: [1, 2]
+  D04:
+    name: LOW_CONTRAST
+    tier: MUST
+    contrast_factor: {1: 0.6, 2: 0.4, 3: 0.25}
+    fixable_severities: [1, 2, 3]
+  D05:
+    name: COLOR_CAST
+    tier: MUST
+    tints:                                       # per-channel gains in RGB order
+      warm:  {1: [1.06, 1.0, 0.92], 2: [1.12, 1.0, 0.84], 3: [1.20, 1.0, 0.75]}
+      cool:  {1: [0.92, 1.0, 1.06], 2: [0.84, 1.0, 1.12], 3: [0.75, 1.0, 1.20]}
+      green: {1: [0.95, 1.05, 0.95], 2: [0.90, 1.10, 0.90], 3: [0.85, 1.18, 0.85]}
+    fixable_severities: [1, 2, 3]
+  D06:
+    name: NON_WHITE_BG
+    tier: MUST
+    off_white_level: {1: 245, 2: 235, 3: 220}
+    styles: [off_white, solid, gradient, smooth_noise, stripes]   # all procedural, no licence issue
+    fixable_severities: [1, 2, 3]                # only when mask confidence is high
+  D07:
+    name: FRAMING
+    tier: MUST
+    product_scale: {1: 0.6, 2: 0.45, 3: 0.3}
+    max_shift_fraction: 0.2
+    cutoff_probability: 0.2                      # sub-case: product cut at the image edge -> reject
+    fixable_severities: [1, 2, 3]
+  D08:
+    name: LOW_RES
+    tier: MUST
+    scale_of_profile_min: {1: 0.8, 2: 0.5, 3: 0.3}
+    fixable_severities: [1]                      # above hard minimum only
+  D09:
+    name: TEXT_WATERMARK
+    tier: MUST
+    opacity: {1: 0.3, 2: 0.6, 3: 1.0}
+    kinds: [promo_text, watermark, logo_shape]
+    fixable_severities: []                       # never auto-fixed
+  D10:
+    name: BORDER
+    tier: MUST
+    width_px: {1: 5, 2: 15, 3: 30}
+    fixable_severities: [1, 2, 3]
+  D11:
+    name: JPEG
+    tier: COULD
+    quality: {1: 30, 2: 15, 3: 5}
+    fixable_severities: []

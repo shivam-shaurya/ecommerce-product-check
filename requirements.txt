@@ -1,0 +1,23 @@
+# Pinned after the first successful install (2026-11-04, Python 3.12.16, Windows, CPU-only).
+# Install: pip install -r requirements.txt
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+numpy==2.5.4
+scipy==1.18.1
+opencv-python==5.0.0.93
+scikit-image==0.26.0
+pandas==3.1.1
+pyarrow==26.0.1
+matplotlib==3.11.2
+pyyaml==6.0.3
+scikit-learn==1.9.1
+lightgbm==4.7.0
+torch==2.15.0+cpu
+torchvision==0.29.2+cpu
+streamlit==1.66.1
+tqdm==4.70.1
+psutil==7.2.2
+pytest==9.2.0
+
+# This project, editable (makes `python -m shelfready` work)
+-e .

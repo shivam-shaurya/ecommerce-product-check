@@ -1,0 +1,30 @@
+# ShelfReady default configuration.
+# All paths are relative to the project root.
+
+seed: 42
+
+paths:
+  raw: data/raw
+  clean: data/clean
+  masks: data/masks
+  synthetic: data/synthetic
+  real_holdout: data/real_holdout
+  features: data/features
+  manifests: data/manifests
+  results: results
+  figures: reports/figures
+
+preprocess:
+  working_longest_side: 1024      # working copy size; original kept for resolution checks
+
+split:
+  group_by: source_id             # every variant of one clean image stays in one split (no leakage)
+  train: 0.70
+  val: 0.15
+  test: 0.15
+
+dataset:
+  target_clean_images: 400        # sized for a <3-week solo timeline (brief allows 400-600)
+  real_holdout_target: 100
+
+default_profile: strict_white_bg

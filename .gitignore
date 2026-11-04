@@ -1,0 +1,25 @@
+# Environments & caches
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+.streamlit/secrets.toml
+
+# Local Claude Code skills/settings (not part of the project)
+.claude/
+
+# Data: large and/or licence-restricted. Keep folder structure, manifests and small samples.
+data/**
+!data/**/
+!data/**/.gitkeep
+!data/manifests/**
+!data/samples/**
+data/manifests/*.parquet
+
+# Course PDFs are course material, not ours to redistribute
+docs/course/*.pdf
+
+# CLI outputs
+out/

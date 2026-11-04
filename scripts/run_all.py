@@ -1,0 +1,43 @@
+"""Reproduce every result in the project from a fresh clone.
+
+Each phase adds its step here. Phase 0: only the results snapshot exists.
+Usage: python scripts/run_all.py [--quick]
+"""
+
+from __future__ import annotations
+
+import argparse
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+# (name, command, implemented?) — later phases flip their steps to True.
+STEPS: list[tuple[str, list[str], bool]] = [
+    ("data (Phase 1)", [], False),
+    ("segmentation eval (Phase 2)", [], False),
+    ("measurements (Phase 3)", [], False),
+    ("decision eval (Phase 4)", [], False),
+    ("restoration eval (Phase 5)", [], False),
+    ("figures (Phase 7)", [], False),
+    ("results snapshot", [sys.executable, "scripts/update_results_snapshot.py"], True),
+]
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--quick", action="store_true", help="Small subset for a fast end-to-end check.")
+    args = ap.parse_args(argv)
+    for name, cmd, ready in STEPS:
+        if not ready:
+            print(f"[skip] {name}: not implemented yet")
+            continue
+        print(f"[run ] {name}")
+        # Later phases append "--quick" to their own step commands when args.quick is set.
+        subprocess.run(cmd, cwd=ROOT, check=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
