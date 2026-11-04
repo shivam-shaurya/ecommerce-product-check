@@ -96,4 +96,11 @@ segmentation:
     references: [border, white]
     canny: [false, true]
 
+fix:
+  min_mask_confidence: 0.7        # chosen on val by scripts/calibrate_mask_confidence.py (results/mask_confidence_calibration.json)
+  reframe_fill: 0.90              # target fill ratio after reframing
+  upscale_method: lanczos         # chosen by the C6 interpolation comparison (see results/restoration.json)
+  bg_erode_px: 2
+  bg_feather_sigma: 1.5
+
 default_profile: strict_white_bg

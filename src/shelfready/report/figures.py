@@ -198,6 +198,105 @@ def decision_figures(results: dict, curves: dict, importances, true_strict: list
         plt.close(fig)
 
 
+def restoration_figures(res: dict, e2e: pd.DataFrame, test: pd.DataFrame, out: Path) -> None:
+    """C4 component PSNR, order experiment, per-defect fix success, before/after grid."""
+    from shelfready.config import PROJECT_ROOT
+    from shelfready.decide.verdict import NAMES
+    from shelfready.io import read_image
+
+    apply_style()
+    out.mkdir(parents=True, exist_ok=True)
+    c4 = res["c4_components"]
+    codes = sorted(c4)
+    if codes:
+        cols = 4
+        rows_n = int(np.ceil(len(codes) / cols))
+        fig, axes = plt.subplots(rows_n, cols, figsize=(14, 2.9 * rows_n), squeeze=False)
+        for ax, code in zip(axes.ravel(), codes):
+            ms = list(c4[code])
+            vals = [c4[code][m]["psnr"] for m in ms]
+            colors = [GRID_BAR if m.startswith("(degraded") else SERIES[0] for m in ms]
+            ax.barh(range(len(ms)), vals, 0.6, color=colors)
+            for i, v in enumerate(vals):
+                ax.annotate(f"{v:.1f}", (v, i), xytext=(3, 0), textcoords="offset points", va="center", fontsize=7, color=INK2)
+            ax.set_yticks(range(len(ms)), ms, fontsize=7)
+            ax.invert_yaxis()
+            base_code = code.split()[0]
+            ax.set_title(f"{code} {NAMES[base_code]}".replace(f"{base_code} ", f"{base_code} ", 1), fontsize=9)
+            ax.set_xlabel("PSNR vs clean (dB)", fontsize=8)
+        for ax in axes.ravel()[len(codes):]:
+            ax.axis("off")
+        fig.suptitle("C4/C6: fix alternatives vs the exact clean reference (test, oracle defect type)", fontsize=10)
+        fig.tight_layout()
+        fig.savefig(out / "restoration_c4.png", dpi=120)
+        plt.close(fig)
+
+    order = res["order_experiment"]
+    if order:
+        fig, axes = plt.subplots(1, 2, figsize=(9, 2.8))
+        ks = ["degraded", "sharpen only", "sharpen → denoise", "denoise → sharpen"]
+        ks = [k for k in ks if k in order]
+        for ax, key, lab in zip(axes, ("psnr", "ssim"), ("PSNR (dB)", "SSIM")):
+            vals = [order[k][key] for k in ks]
+            ax.barh(range(len(ks)), vals, 0.6, color=[GRID_BAR if k == "degraded" else SERIES[0] for k in ks])
+            for i, v in enumerate(vals):
+                ax.annotate(f"{v:.3f}" if key == "ssim" else f"{v:.2f}", (v, i), xytext=(3, 0),
+                            textcoords="offset points", va="center", fontsize=8, color=INK2)
+            ax.set_yticks(range(len(ks)), ks)
+            ax.invert_yaxis()
+            ax.set_xlabel(lab)
+            ax.set_xlim(min(vals) * 0.95, max(vals) * 1.03)
+        fig.suptitle("Order experiment: blur σ1.5 + noise σ8 on clean test images", fontsize=10)
+        fig.tight_layout()
+        fig.savefig(out / "restoration_order.png", dpi=130)
+        plt.close(fig)
+
+    per = res["end_to_end"]["per_flagged_defect"]
+    if per:
+        codes = sorted(per)
+        fig, ax = plt.subplots(figsize=(6.4, 3.6))
+        vals = [per[c]["success_rate"] for c in codes]
+        ax.barh(range(len(codes)), vals, 0.6, color=SERIES[0])
+        for i, c in enumerate(codes):
+            ax.annotate(f"{vals[i]:.0%} of {per[c]['n_attempted']}", (vals[i], i), xytext=(3, 0),
+                        textcoords="offset points", va="center", fontsize=8, color=INK2)
+        ax.set_yticks(range(len(codes)), [f"{c} {NAMES[c]}" for c in codes])
+        ax.invert_yaxis()
+        ax.set_xlim(0, 1.2)
+        ax.set_xlabel("share passing re-inspection after auto-fix")
+        ax.set_title("Fix success rate by flagged defect (strict_white_bg, test)")
+        fig.tight_layout()
+        fig.savefig(out / "restoration_fix_success.png", dpi=130)
+        plt.close(fig)
+
+    # before / after: one AUTO_FIXED example per single flagged defect
+    ok = e2e[(e2e["final_verdict"] == "AUTO_FIXED") & ~e2e["flagged"].str.contains(r"\|")]
+    ex = ok.groupby("flagged").head(1)
+    if len(ex):
+        import json
+        from shelfready.data.synth_defects import base_render
+        tt = test.set_index("image_id")
+        fig, axes = plt.subplots(len(ex), 3, figsize=(7.5, 2.6 * len(ex)), squeeze=False)
+        for r, row in enumerate(ex.itertuples()):
+            m = tt.loc[row.image_id]
+            clean = read_image(PROJECT_ROOT / m["clean_ref_path"])
+            cm = cv2.imread(str(PROJECT_ROOT / m["clean_ref_mask_path"]), 0)
+            ref, _ = base_render(clean, cm, json.loads(m["base_params"]))
+            panels = [(read_image(PROJECT_ROOT / m["image_path"]), f"input ({row.flagged} flagged)"),
+                      (read_image(PROJECT_ROOT / "data/fixed" / f"{row.image_id}.png"), f"auto-fixed: {row.fixes}"),
+                      (ref, "clean reference")]
+            for c, (img, title) in enumerate(panels):
+                axes[r, c].imshow(img)
+                axes[r, c].set_title(title[:48], fontsize=7)
+        _clean_axes(axes)
+        fig.tight_layout()
+        fig.savefig(out / "restoration_before_after.png", dpi=110)
+        plt.close(fig)
+
+
+GRID_BAR = "#c3c2b7"
+
+
 def segmentation_figures(df: pd.DataFrame, ab_table: pd.DataFrame, items: list[dict], seg: dict,
                          s1_cfg: dict, side: int, out: Path) -> None:
     """All Phase-2 figures."""

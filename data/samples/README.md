@@ -1,0 +1,1 @@
+Demo samples. Synthetic ones are derived from Amazon Berkeley Objects images (CC BY 4.0; resized, background normalised, synthetic defects added — see docs/DATASET.md). real_photo_finegrain_MIT.jpg is from finegrain-product-masks-lite (MIT licence), resized.

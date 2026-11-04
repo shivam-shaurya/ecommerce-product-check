@@ -24,6 +24,26 @@ def load_backbone():
     return net
 
 
+_NET = None
+
+
+def embed_arrays(images: list[np.ndarray], threads: int = 0) -> np.ndarray:
+    """(N, 512) embeddings of in-memory RGB images (used at inspection time; network loaded once)."""
+    import torch
+
+    global _NET
+    if threads:
+        torch.set_num_threads(threads)
+    if _NET is None:
+        _NET = load_backbone()
+    mean = np.array([0.485, 0.456, 0.406], np.float32)
+    std = np.array([0.229, 0.224, 0.225], np.float32)
+    xs = [((cv2.resize(im, (224, 224), interpolation=cv2.INTER_AREA).astype(np.float32) / 255 - mean) / std)
+          .transpose(2, 0, 1) for im in images]
+    with torch.inference_mode():
+        return _NET(torch.from_numpy(np.stack(xs))).numpy().astype(np.float32)
+
+
 def embed_images(paths: list[Path], batch: int = 32, threads: int = 8) -> np.ndarray:
     """(N, 512) float32 embeddings."""
     import torch

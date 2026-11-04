@@ -236,7 +236,58 @@ Results: Results snapshot and `reports/figures/measure_validation.png`.
 5. **Weak spots that stay weak:** text/watermark and exposure (see Phase 3 for why).
 6. **Real holdout:** not run yet; it needs your labels (`scripts/label_holdout.py`).
 
-_Modules added in later phases: fix (5), report + app (6)._
+### 4.12 Inspection — `src/shelfready/inspect.py: inspect()`
+- *What it does:* runs the whole chain on one image.
+  1. Working copy.
+  2. **Border guard:** if a coloured frame is detected, segment only the inside, because a frame breaks the background estimate (found in Phase 2).
+  3. Hybrid segmentation.
+  4. All measurements.
+  5. The deployed model (`data/models/inspector.joblib`, chosen on val).
+  6. Flags, severities and the profile verdict.
+- *Each violation records:* rule ID, measured key value with its unit, the clean-catalogue 1–99% range for context, model score vs threshold, evidence map, whether it's fixable, and a seller message.
+- *A non-white background is only "fixable" if the mask confidence is at least `fix.min_mask_confidence`.* That threshold was chosen on val by `scripts/calibrate_mask_confidence.py`: at least 95% of accepted masks must have IoU ≥ 0.9. Plain backgrounds pass; cluttered ones are rejected with a reason.
+
+### 4.13 Auto-fix + re-verify — `src/shelfready/fix/` (Phase 5, comparisons C4, C6)
+*Fix order — `pipeline.py`:*
+
+| # | Step | DIP concept | Why here |
+|---|---|---|---|
+| 1 | Border → painted white | uses the band width from `border.py` | a frame corrupts every later estimate |
+| 2 | **White balance from the background** (`white_balance.py`) | per-channel (von Kries) gains so the background's median colour becomes (255, 255, 255) | **must come before background whitening**, which would destroy its reference. *This deliberately changes the brief's order.* |
+| 3 | Background whitening (`background.py`) | erosion → Gaussian-feathered alpha → compositing onto white | only with a confident mask |
+| 4 | Tone (`tone.py`) | gamma (power law) to reach the clean-catalogue highlight/shadow targets; linear contrast stretch around the product mean; CLAHE compared | needs correct colours first; applied to the product only |
+| 5 | Denoise (`denoise.py`) | median for impulse noise, non-local means for Gaussian noise; Gaussian and bilateral compared | **before** sharpening, or sharpening amplifies the grain (order experiment) |
+| 6 | Sharpen (`sharpen.py`) | unsharp masking: image + amount × (image − blurred image) | mild blur only |
+| 7 | Reframe (`geometry.py`) | crop to the product box, rescale to 90% fill, centre on a white square | geometry after the colour work |
+| 8 | Upscale (`geometry.py`) | interpolation: nearest, bilinear, bicubic and Lanczos compared (C6) | last; the output is labelled "upscaled — limited detail" |
+
+*Re-verify:* the fixed image goes through the **full inspection again**. The final verdict is AUTO_FIXED only if it now passes; otherwise it's REJECT with the remaining reason. Example: a product at 30% fill gets enlarged 3× by reframing, and re-inspection then correctly finds it blurred.
+
+*Evaluation — `scripts/eval_restoration.py`:*
+- **A, component comparison (C4/C6):** each fix alternative on test images with one defect, compared with the exact clean reference. **PSNR** (peak signal-to-noise ratio, in dB; higher means closer) and **SSIM** (structural similarity, 0–1; compares local structure the way the eye does).
+- **B, order experiment:** blur then noise, fixed in both orders.
+- **C, end-to-end:** every test image inspected, fixed and re-inspected. **Fix success rate** = the share of attempted fixes that pass re-inspection.
+
+**What C4 / C6 and the loop showed** (numbers: Results snapshot → `results/restoration.json`; figures `restoration_*.png`):
+1. **White balance: the background reference beats gray-world by a wide margin.** Gray-world is pulled towards the product's colour.
+2. **Denoising: no single filter wins; the noise type decides.** Non-local means is best for Gaussian noise, and the median filter is best for salt-and-pepper (impulse) noise. The bilateral filter and NLM fail on impulses, and the Gaussian blur filter is mediocre on both. The automatic chooser sometimes misses impulse noise and sends it to NLM; that's a known weakness of its impulse detector.
+3. **Order matters:** denoise → sharpen beats sharpen → denoise, and sharpening alone makes noisy images *worse*, because it amplifies the grain.
+4. **Tone:** gamma to the clean-catalogue targets is the right tool for exposure. A linear stretch to the clean spread is the right tool for low contrast. CLAHE raises local contrast but moves away from the original.
+5. **Background whitening** recovers most of the quality, but not all. The gap between the inspection mask and the true mask is the price of imperfect segmentation.
+6. **Upscaling (C6):** Lanczos ≥ bicubic > bilinear > nearest. Lanczos is the configured method.
+7. **End to end:** most auto-fixes pass re-inspection, and the average image gets much closer to the clean original. Fixes that fail re-inspection are *rejected* with the remaining reason, which is the purpose of the loop.
+8. **Two evaluation bugs were found and fixed before reporting:** a Python late-binding bug made all four interpolation methods identical, and exact restorations gave infinite PSNR (now capped at 60 dB).
+
+### 4.14 Report card, CLI and demo — `src/shelfready/report/report_card.py`, `cli.py`, `app/streamlit_app.py` (Phase 6)
+- **Report card:** `report.json` (the brief's §8.6 schema plus segmentation info), `evidence/*.png`, `mask.png`, `fixed.png`, and a one-page `panel.png` (original | mask | evidence per violation | fixed | verdict and seller messages).
+- **CLI:** `python -m shelfready inspect <file|folder> --profile strict_white_bg --fix --out out/` writes one report card per image plus `out/summary.csv`. Ten demo images are in `data/samples/`.
+- **Streamlit demo:** `streamlit run app/streamlit_app.py`. Pages:
+  - **Inspect:** tabs for colour spaces → segmentation steps (ΔE map, threshold, morphology, U²-Net saliency, hybrid mask) → evidence → verdict → fix and re-verify → all features.
+  - **Compare profiles:** the same image under all three profiles.
+  - **Batch:** images or a zip, with a CSV download.
+  - **Label real holdout:** sliders per defect; saves to `data/manifests/real_holdout.csv`.
+
+_Modules added in later phases: evaluation figures + failure gallery (7)._
 
 ## 5. Data
 Full details are in `docs/DATASET.md`, the dataset card. Its counts are generated from `results/dataset_stats.json`.
@@ -356,6 +407,11 @@ Mask confidence vs true IoU:
 | 2026-11-05 | Rule thresholds = empirical quantile of CLEAN training images; one operating threshold per method, chosen on val (macro-F1, false-reject ≤ 5%) | No hand-tuned numbers; one knob trades recall against seller friction (USP 4) |
 | 2026-11-05 | Macro-AUC added next to the operating-point metrics | M2's scores are badly calibrated across defects, so its operating-point result alone would be unfair to it |
 | 2026-11-05 | Deployment model = best val macro-F1 (M3 fusion; M1 statistically equal) | The rule was fixed before seeing test; it isn't changed afterwards |
+| 2026-11-05 | Fix order: white balance BEFORE background whitening (brief had it after) | WB uses the background as its white reference; whitening first would erase the evidence of the cast |
+| 2026-11-05 | Border fix = paint the detected band white (instead of crop + reframe) | Keeps the image size (cropping alone would push 1024 px below the 1000 px rule); reframing is applied anyway when framing is flagged |
+| 2026-11-05 | Background whitening only if mask confidence ≥ 0.7 (chosen on val: ≥ 95% of accepted masks have IoU ≥ 0.9) | Cluttered backgrounds are rejected with a reason instead of being badly "fixed"; plain backgrounds are accepted |
+| 2026-11-05 | Inspection segments inside a detected frame (border guard) | Phase 2 showed a coloured frame breaks the background-colour estimate |
+| 2026-11-05 | PSNR capped at 60 dB | Exact restorations (e.g. border removal) give infinite PSNR, which breaks averages |
 | 2026-11-05 | D11 JPEG not generated | It's a COULD item; dropped because of the deadline |
 | 2026-11-05 | Torch pinned in its own file, `requirements-torch-cpu.txt`, installed first | With one file and two indexes, `uv` took `tqdm` from the PyTorch index (wrong version) and a fresh install failed. Separate files keep each index for its own packages |
 
@@ -365,8 +421,8 @@ Mask confidence vs true IoU:
 - [x] **Phase 2 — Segmentation:** S1 classical, S2 GrabCut, S3 U²-Net (small + full), confidence score, val ablation (SE shape/size, threshold, reference, Canny), test evaluation on 4 sets, hybrid segmenter, figures
 - [x] **Phase 3 — Measurements + evidence maps:** 10 checks (global + product-aware, 75 features), evidence maps, cached feature table for 2,503 images, measurement validation (C5 included), two measurement bugs found and fixed
 - [x] **Phase 4 — Decision layer:** verdict policy per profile, B0/B1 rules, M1 GBM (+ global/aware ablation), M2 CNN embeddings, M3 fusion, val calibration, operating curves, C1 + C3 write-up. Real holdout: waiting for labels
-- [ ] Phase 5 — Auto-fix + re-verify
-- [ ] Phase 6 — Report card + CLI + demo
+- [x] **Phase 5 — Auto-fix + re-verify:** border, white balance (background vs gray-world), background whitening (confidence-gated), gamma/stretch/CLAHE, Gaussian/median/bilateral/NLM, unsharp masking, reframe, 4 interpolations; order experiment; end-to-end fix success rate
+- [x] **Phase 6 — Report card + CLI + demo:** JSON + evidence + one-page panel; `python -m shelfready inspect … --fix`; Streamlit (stage tabs, profile comparison, batch, holdout labelling)
 - [ ] Phase 7 — Evaluation & failure analysis
 - [ ] Phase 8 — Submission packaging
 
@@ -409,7 +465,23 @@ Mask confidence vs true IoU:
 27. **Q: What is the false-reject rate and why does a marketplace care?** A: It's the share of perfectly good images that the system flags. Every false reject costs a seller time and trust. A marketplace can move along the curve: catch more defects, at the price of annoying more sellers.
 28. **Q: Why does the CNN-embedding model do badly?** A: ImageNet features describe *what* is in the picture, not whether the background is exactly white, how many pixels there are, or how much of the frame the product fills. At 224 px, low resolution can't even be seen. Its probabilities also aren't calibrated across 10 separate classifiers.
 
+29. **Q: Why white-balance using the background and not gray-world?** A: Gray-world assumes the whole picture averages to grey, but a product photo is mostly one product colour, so it invents a cast. The background is supposed to be pure white, so it's a known reference: one gain per channel maps it back to (255, 255, 255). On our test images this was far closer to the original than gray-world.
+30. **Q: Why denoise before sharpening?** A: Sharpening adds back high-frequency detail, and noise *is* high-frequency, so it would be amplified and then harder to remove. Our order experiment showed denoise → sharpen beats sharpen → denoise, and sharpening alone makes a noisy image worse.
+31. **Q: Median filter or non-local means?** A: It depends on the noise. Salt-and-pepper noise is isolated extreme pixels, and the median of a neighbourhood ignores them. Gaussian noise affects every pixel a little; non-local means averages pixels whose surrounding patches look alike, so it removes noise while keeping edges. The pipeline picks automatically from the measured impulse share.
+32. **Q: What does "re-verify" add?** A: Every fixed image is inspected again with the same rules. A fix can create a new problem: reframing a tiny product enlarges it 3×, which makes it blurred. Instead of shipping that, the system rejects it with the remaining reason. Only images that pass after fixing are reported as AUTO_FIXED.
+33. **Q: What are PSNR and SSIM?** A: Both compare the fixed image with the known clean original. PSNR (dB) is based on the average squared pixel error; higher means closer. SSIM (0–1) compares local brightness, contrast and structure, closer to how people judge similarity.
+34. **Q: Why are watermarks never removed automatically?** A: A watermark often means the photo belongs to someone else. Erasing it would hide a possible copyright problem, so the right action for a marketplace is to reject it and show the seller where the text is.
+
 ## 10. Change log
+### 2026-11-05 — Phases 5 and 6: auto-fix + re-verify, report card, CLI, demo
+- **What changed:**
+  - Added `src/shelfready/fix/` (`white_balance`, `background`, `tone`, `denoise`, `sharpen`, `geometry`, `pipeline`) and `src/shelfready/inspect.py`.
+  - Added `src/shelfready/report/report_card.py`, the CLI `inspect` command and `app/streamlit_app.py`.
+  - Added the scripts `eval_restoration.py`, `calibrate_mask_confidence.py`, `make_samples.py` and `benchmark_runtime.py`.
+  - Added `data/samples/` (10 demo images) and the tests `test_fix.py` and `test_end_to_end.py`.
+- **Why:** Phases 5 and 6 of PROJECT_BRIEF.md.
+- **How to verify:** `pytest -q`. `python scripts/eval_restoration.py --workers 6` (about 10 min). `python -m shelfready inspect data/samples --fix --out out/demo`. `streamlit run app/streamlit_app.py`.
+
 ### 2026-11-05 — Phase 4: decision layer (C1, C3)
 - **What changed:**
   - Added `src/shelfready/decide/` (`verdict`, `rules`, `calibrate`, `models`, `embeddings`) and `scripts/eval_decision.py`.

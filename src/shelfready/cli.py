@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import sys
+from pathlib import Path
 
 from shelfready import __version__
-from shelfready.config import list_profiles, load_config
+from shelfready.config import list_profiles, load_config, load_profile
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -33,6 +35,45 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def cmd_inspect(args) -> int:
+    """Inspect one image or every image in a folder; write report cards and summary.csv."""
+    from tqdm import tqdm
+
+    from shelfready.io import list_images, read_image
+    from shelfready.report.report_card import run_and_report
+
+    src = Path(args.path)
+    files = [src] if src.is_file() else list_images(src)
+    if not files:
+        print(f"No images found at {src}", file=sys.stderr)
+        return 1
+    profile = load_profile(args.profile)
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for f in tqdm(files, desc="inspect"):
+        try:
+            card = run_and_report(read_image(f), f.stem, profile, out, fix=args.fix)
+        except Exception as e:  # one bad file must not stop a catalogue run
+            rows.append({"image": str(f), "verdict": "ERROR", "error": str(e)})
+            continue
+        rows.append({"image": str(f), "verdict": card["verdict"], "first_verdict": card["first_verdict"],
+                     "violations": "|".join(v["rule_id"] for v in card["violations"]),
+                     "fixes": "|".join(card["fixes_applied"]),
+                     "ms": card["timings_ms"]["total_inspect_fix_verify"], "report": f"{f.stem}/report.json"})
+    keys = sorted({k for r in rows for k in r}, key=lambda k: ["image", "verdict", "first_verdict", "violations",
+                                                               "fixes", "ms", "report", "error"].index(k))
+    with open(out / "summary.csv", "w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=keys)
+        w.writeheader()
+        w.writerows(rows)
+    counts = {}
+    for r in rows:
+        counts[r["verdict"]] = counts.get(r["verdict"], 0) + 1
+    print(f"{len(rows)} image(s) → {out / 'summary.csv'}  {counts}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     """Entry point. Returns a process exit code."""
     parser = build_parser()
@@ -46,7 +87,6 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(load_config(args.profile), indent=2))
         return 0
     if args.command == "inspect":
-        print("inspect: not implemented yet (Phase 6).", file=sys.stderr)
-        return 2
+        return cmd_inspect(args)
     parser.print_help()
     return 0
