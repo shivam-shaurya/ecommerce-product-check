@@ -1,0 +1,233 @@
+{
+  "meta": {
+    "generated_utc": "2026-11-04T19:52:01+00:00",
+    "seed": 42,
+    "versions": {
+      "python": "3.12.16",
+      "platform": "Windows-11-10.0.26300-SP0",
+      "numpy": "2.5.4",
+      "opencv-python": "5.0.0.93",
+      "scikit-image": "0.26.0",
+      "scipy": "1.18.1",
+      "pandas": "3.1.1",
+      "scikit-learn": "1.9.1",
+      "lightgbm": "4.7.0",
+      "torch": "2.15.0+cpu",
+      "torchvision": "0.29.2+cpu",
+      "matplotlib": "3.11.2",
+      "pyyaml": "6.0.3"
+    }
+  },
+  "curation": {
+    "candidates_checked": 900,
+    "kept": 400,
+    "outcome_counts": {
+      "kept": 400,
+      "border_not_white": 266,
+      "over_target": 129,
+      "no_dominant_product": 85,
+      "too_many_components": 39,
+      "touches_edge": 19,
+      "mask_too_small": 2
+    },
+    "kept_product_types": 262,
+    "kept_light_products_meanL_gt_75": 139
+  },
+  "sources_per_split": {
+    "train": 280,
+    "val": 60,
+    "test": 60
+  },
+  "synthetic_images_per_split": {
+    "train": 1680,
+    "val": 360,
+    "test": 360
+  },
+  "clean_variants_per_split": {
+    "train": 472,
+    "val": 89,
+    "test": 104
+  },
+  "n_defects_distribution": {
+    "0": 665,
+    "1": 1182,
+    "2": 553
+  },
+  "cutoff_variants": 51,
+  "per_defect_severity_split": {
+    "D01_BLUR": {
+      "train": {
+        "sev1": 50,
+        "sev2": 51,
+        "sev3": 48
+      },
+      "val": {
+        "sev1": 13,
+        "sev2": 13,
+        "sev3": 7
+      },
+      "test": {
+        "sev1": 23,
+        "sev2": 15,
+        "sev3": 9
+      }
+    },
+    "D02_NOISE": {
+      "train": {
+        "sev1": 54,
+        "sev2": 61,
+        "sev3": 46
+      },
+      "val": {
+        "sev1": 10,
+        "sev2": 5,
+        "sev3": 10
+      },
+      "test": {
+        "sev1": 15,
+        "sev2": 11,
+        "sev3": 9
+      }
+    },
+    "D03_EXPOSURE": {
+      "train": {
+        "sev1": 54,
+        "sev2": 43,
+        "sev3": 43
+      },
+      "val": {
+        "sev1": 16,
+        "sev2": 15,
+        "sev3": 11
+      },
+      "test": {
+        "sev1": 8,
+        "sev2": 11,
+        "sev3": 16
+      }
+    },
+    "D04_LOW_CONTRAST": {
+      "train": {
+        "sev1": 60,
+        "sev2": 61,
+        "sev3": 44
+      },
+      "val": {
+        "sev1": 14,
+        "sev2": 15,
+        "sev3": 7
+      },
+      "test": {
+        "sev1": 14,
+        "sev2": 14,
+        "sev3": 8
+      }
+    },
+    "D05_COLOR_CAST": {
+      "train": {
+        "sev1": 65,
+        "sev2": 49,
+        "sev3": 47
+      },
+      "val": {
+        "sev1": 11,
+        "sev2": 12,
+        "sev3": 12
+      },
+      "test": {
+        "sev1": 10,
+        "sev2": 10,
+        "sev3": 12
+      }
+    },
+    "D06_NON_WHITE_BG": {
+      "train": {
+        "sev1": 45,
+        "sev2": 56,
+        "sev3": 47
+      },
+      "val": {
+        "sev1": 11,
+        "sev2": 13,
+        "sev3": 9
+      },
+      "test": {
+        "sev1": 11,
+        "sev2": 12,
+        "sev3": 11
+      }
+    },
+    "D07_FRAMING": {
+      "train": {
+        "sev1": 47,
+        "sev2": 63,
+        "sev3": 61
+      },
+      "val": {
+        "sev1": 12,
+        "sev2": 13,
+        "sev3": 16
+      },
+      "test": {
+        "sev1": 8,
+        "sev2": 10,
+        "sev3": 15
+      }
+    },
+    "D08_LOW_RES": {
+      "train": {
+        "sev1": 47,
+        "sev2": 51,
+        "sev3": 59
+      },
+      "val": {
+        "sev1": 12,
+        "sev2": 12,
+        "sev3": 6
+      },
+      "test": {
+        "sev1": 11,
+        "sev2": 12,
+        "sev3": 10
+      }
+    },
+    "D09_TEXT_WATERMARK": {
+      "train": {
+        "sev1": 54,
+        "sev2": 49,
+        "sev3": 71
+      },
+      "val": {
+        "sev1": 13,
+        "sev2": 8,
+        "sev3": 14
+      },
+      "test": {
+        "sev1": 9,
+        "sev2": 10,
+        "sev3": 10
+      }
+    },
+    "D10_BORDER": {
+      "train": {
+        "sev1": 58,
+        "sev2": 48,
+        "sev3": 56
+      },
+      "val": {
+        "sev1": 11,
+        "sev2": 15,
+        "sev3": 15
+      },
+      "test": {
+        "sev1": 10,
+        "sev2": 13,
+        "sev3": 12
+      }
+    }
+  },
+  "finegrain": {
+    "masks": 120,
+    "unique_images": 103
+  }
+}

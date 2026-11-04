@@ -26,5 +26,40 @@ split:
 dataset:
   target_clean_images: 400        # sized for a <3-week solo timeline (brief allows 400-600)
   real_holdout_target: 100
+  variants_per_source: 6          # synthetic images generated per clean source
+  quick_sources: 30               # --quick mode: number of clean sources used
+
+sources:
+  abo:                            # Amazon Berkeley Objects, CC BY 4.0
+    base_url: https://amazon-berkeley-objects.s3.amazonaws.com
+    listings_files: [listings_0.json.gz]
+    n_candidates: 900             # downloaded before curation
+    max_per_product_type: 12      # stops phone cases (the most common type) dominating
+    min_longest_side: 1000
+    download_workers: 8
+  finegrain:                      # finegrain-product-masks-lite, MIT licence
+    parquet_url: https://huggingface.co/datasets/finegrain/finegrain-product-masks-lite/resolve/main/data/test-00000-of-00001.parquet
+
+curation:
+  border_strip_fraction: 0.02     # width of the border strip checked for whiteness (fraction of side)
+  border_delta_e_max: 6.0         # a border pixel counts as white if its ΔE76 to pure white is below this
+  min_border_white_fraction: 0.97
+  min_longest_side: 1000
+
+gt_mask:
+  fg_delta_e_min: 5.0             # pixel is product if ΔE76 from white exceeds this (strict white-distance threshold)
+  open_kernel: 3                  # morphological opening: removes JPEG specks
+  close_kernel: 9                 # morphological closing: bridges small gaps in the outline
+  keep_component_ratio: 0.05      # keep extra components >= 5% of the largest (e.g. a pair of shoes)
+  min_fg_fraction: 0.03           # reliability checks; images failing them are dropped
+  max_fg_fraction: 0.92
+  max_edge_contact: 0.01          # fraction of border pixels covered by the mask
+  max_components: 3
+  min_largest_share: 0.6          # largest component must hold >= 60% of the mask ("one dominant product")
+
+clean_reference:
+  canvas_size: 1024               # square white canvas (= working size, so no resize at inspection time)
+  fill_ratio: 0.90                # product's longest side / canvas side: compliant with all profiles
+  feather_sigma: 1.0              # Gaussian feathering of the mask edge when compositing onto pure white
 
 default_profile: strict_white_bg

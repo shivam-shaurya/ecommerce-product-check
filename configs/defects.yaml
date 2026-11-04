@@ -7,6 +7,18 @@ mix:
   single_defect_fraction: 0.50
   two_defect_fraction: 0.22
 
+# Defects used by the generator (D11 JPEG is a COULD item, left out for now).
+active: [D01, D02, D03, D04, D05, D06, D07, D08, D09, D10]
+
+# Pairs never combined because the label would be ambiguous.
+exclude_pairs:
+  - [D01, D08]    # blur vs low resolution both remove fine detail
+  - [D03, D04]    # exposure vs low contrast both change the tone curve
+  - [D05, D06]    # colour cast vs tinted background both tint the background
+
+# Order defects are applied in when two are combined: geometry → background → tone/colour → blur/noise → overlays → resolution.
+apply_order: [D07, D06, D03, D04, D05, D01, D02, D09, D10, D08]
+
 defects:
   D01:
     name: BLUR
@@ -44,7 +56,8 @@ defects:
     name: NON_WHITE_BG
     tier: MUST
     off_white_level: {1: 245, 2: 235, 3: 220}
-    styles: [off_white, solid, gradient, smooth_noise, stripes]   # all procedural, no licence issue
+    style_strength: {1: 0.25, 2: 0.6, 3: 1.0}   # blend of the procedural background with white (non off-white styles)
+    styles: [off_white, solid, gradient, smooth_noise, stripes, clutter]   # all procedural, no licence issue
     fixable_severities: [1, 2, 3]                # only when mask confidence is high
   D07:
     name: FRAMING

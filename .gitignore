@@ -21,5 +21,10 @@ data/manifests/*.parquet
 # Course PDFs are course material, not ours to redistribute
 docs/course/*.pdf
 
+# --quick smoke-test outputs (regenerated in seconds; full-run outputs are committed)
+data/manifests/*_quick.csv
+results/quick/
+reports/figures/quick/
+
 # CLI outputs
 out/

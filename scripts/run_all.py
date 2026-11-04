@@ -15,7 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # (name, command, implemented?) — later phases flip their steps to True.
 STEPS: list[tuple[str, list[str], bool]] = [
-    ("data (Phase 1)", [], False),
+    ("data (Phase 1)", [sys.executable, "scripts/build_dataset.py"], True),
+    ("dataset card counts", [sys.executable, "scripts/update_dataset_card.py"], True),
     ("segmentation eval (Phase 2)", [], False),
     ("measurements (Phase 3)", [], False),
     ("decision eval (Phase 4)", [], False),
@@ -34,8 +35,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"[skip] {name}: not implemented yet")
             continue
         print(f"[run ] {name}")
-        # Later phases append "--quick" to their own step commands when args.quick is set.
-        subprocess.run(cmd, cwd=ROOT, check=True)
+        # Only steps that build data/results take --quick; doc updaters always read the full results
+        quick = ["--quick"] if args.quick and cmd and cmd[-1].endswith(("build_dataset.py",)) else []
+        subprocess.run(cmd + quick, cwd=ROOT, check=True)
     return 0
 
 
