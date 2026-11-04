@@ -91,12 +91,14 @@ def _render_decision(d: dict) -> list[str]:
     n = d["n"]
     lines = [f"Synthetic test n={n['test']} (threshold chosen on val n={n['val']}); "
              f"real holdout: {d['real_holdout_status']}.", "",
-             "| method | macro-F1 | defect recall | false-reject rate | verdict acc. (strict) | ms/image* |",
-             "|---|---|---|---|---|---|"]
+             "| method | macro-F1 | defect recall | false-reject rate | macro AUC | verdict acc. (strict) | ms/image* |",
+             "|---|---|---|---|---|---|---|"]
     for m, r in d["methods"].items():
         ms = sum(r["ms_per_image"].values())
         lines.append(f"| {m} | {r['macro_f1']:.3f} | {r['defect_recall']:.3f} | {r['false_reject_rate']:.3f} | "
-                     f"{r['verdicts']['strict_white_bg']['accuracy']:.3f} | {ms:.0f} |")
+                     f"{r.get('macro_auc', float('nan')):.3f} | {r['verdicts']['strict_white_bg']['accuracy']:.3f} | {ms:.0f} |")
+    if "deployment_model" in d:
+        lines += ["", f"Deployment model (chosen on val): **{d['deployment_model']['method']}**."]
     lines += ["", "_*ms = segmentation + measurement (timed inside 6 parallel workers, an upper bound) + model._"]
     if any("real_holdout" in r for r in d["methods"].values()):
         lines += ["", "Real holdout:", "", "| method | n | macro-F1 | defect recall | false-reject rate |", "|---|---|---|---|---|"]

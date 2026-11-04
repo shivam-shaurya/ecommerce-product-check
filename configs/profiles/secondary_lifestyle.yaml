@@ -12,3 +12,15 @@ quality:
 fix_policy:
   auto_fix: [COLOR_CAST, EXPOSURE, LOW_CONTRAST, NOISE, BLUR_mild, BORDER, LOW_RES]
   never_fix: [TEXT_WATERMARK]
+# Label-level policy (see strict_white_bg.yaml). Background and framing are not checked for lifestyle images.
+checks:
+  D01: {enforce: true, min_sev: 1, fix_max_sev: 1}
+  D02: {enforce: true, min_sev: 1, fix_max_sev: 2}
+  D03: {enforce: true, min_sev: 1, fix_max_sev: 2}
+  D04: {enforce: true, min_sev: 1, fix_max_sev: 3}
+  D05: {enforce: true, min_sev: 1, fix_max_sev: 3}
+  D06: {enforce: false, min_sev: 1, fix_max_sev: 0}
+  D07: {enforce: false, min_sev: 1, fix_max_sev: 0}
+  D08: {enforce: true, min_sev: 1, fix_max_sev: 1}
+  D09: {enforce: true, min_sev: 1, fix_max_sev: 0}
+  D10: {enforce: true, min_sev: 1, fix_max_sev: 3}

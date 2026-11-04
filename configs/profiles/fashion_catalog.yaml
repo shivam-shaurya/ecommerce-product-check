@@ -12,3 +12,15 @@ quality:
 fix_policy:
   auto_fix: [NON_WHITE_BG, COLOR_CAST, EXPOSURE, LOW_CONTRAST, NOISE, BLUR_mild, FRAMING, BORDER, LOW_RES]
   never_fix: [TEXT_WATERMARK]
+# Label-level policy (see strict_white_bg.yaml). Difference: a mild off-white / light studio background is accepted.
+checks:
+  D01: {enforce: true, min_sev: 1, fix_max_sev: 1}
+  D02: {enforce: true, min_sev: 1, fix_max_sev: 2}
+  D03: {enforce: true, min_sev: 1, fix_max_sev: 2}
+  D04: {enforce: true, min_sev: 1, fix_max_sev: 3}
+  D05: {enforce: true, min_sev: 1, fix_max_sev: 3}
+  D06: {enforce: true, min_sev: 2, fix_max_sev: 3}   # severity 1 (light grey / faint tint) is allowed here
+  D07: {enforce: true, min_sev: 1, fix_max_sev: 3}
+  D08: {enforce: true, min_sev: 1, fix_max_sev: 1}
+  D09: {enforce: true, min_sev: 1, fix_max_sev: 0}
+  D10: {enforce: true, min_sev: 1, fix_max_sev: 3}

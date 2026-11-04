@@ -12,3 +12,17 @@ quality:
 fix_policy:
   auto_fix: [NON_WHITE_BG, COLOR_CAST, EXPOSURE, LOW_CONTRAST, NOISE, BLUR_mild, FRAMING, BORDER, LOW_RES]
   never_fix: [TEXT_WATERMARK]
+# Label-level policy (used to derive the expected verdict and to turn predicted defects into a verdict).
+# enforce: is this a violation in this profile · min_sev: lowest severity that counts ·
+# fix_max_sev: highest severity that may be auto-fixed (0 = never). A product cut off at the edge is never fixable.
+checks:
+  D01: {enforce: true, min_sev: 1, fix_max_sev: 1}   # BLUR: only mild blur is sharpened
+  D02: {enforce: true, min_sev: 1, fix_max_sev: 2}   # NOISE
+  D03: {enforce: true, min_sev: 1, fix_max_sev: 2}   # EXPOSURE: severe = heavily clipped
+  D04: {enforce: true, min_sev: 1, fix_max_sev: 3}   # LOW_CONTRAST
+  D05: {enforce: true, min_sev: 1, fix_max_sev: 3}   # COLOR_CAST
+  D06: {enforce: true, min_sev: 1, fix_max_sev: 3}   # NON_WHITE_BG (also needs a confident mask at fix time)
+  D07: {enforce: true, min_sev: 1, fix_max_sev: 3}   # FRAMING (cut-off → reject)
+  D08: {enforce: true, min_sev: 1, fix_max_sev: 1}   # LOW_RES: only above the hard minimum
+  D09: {enforce: true, min_sev: 1, fix_max_sev: 0}   # TEXT_WATERMARK: never auto-fixed
+  D10: {enforce: true, min_sev: 1, fix_max_sev: 3}   # BORDER

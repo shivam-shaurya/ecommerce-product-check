@@ -208,7 +208,35 @@ Results: Results snapshot and `reports/figures/measure_validation.png`.
 5. **Exposure is fundamentally ambiguous for a single measure.** A dark product and an under-exposed light product have the same mean L\*: the clean range spans most of the scale. Histogram-shape features (percentiles, saturation, clipping) were added for the learned models.
 6. **Text is the weakest check.** Clean products carry packaging text, and because products fill about 90% of the frame, overlay text mostly lands *on* the product. Worse, the segmenter sometimes counts a bold overlay as part of the product (see the TEXT row of `evidence_grid.png`). This goes in the failure analysis. A learned text detector (C7, EasyOCR) is the obvious remedy, but it's a COULD item.
 
-_Modules added in later phases: decide (4), fix (5), report + app (6)._
+### 4.11 Decision layer — `src/shelfready/decide/` (Phase 4, comparisons C1 and C3)
+- *What it does:* turns the measurements into a list of defects (with severities) and then into a verdict for a marketplace profile.
+- *Verdict policy — `verdict.py`, `configs/profiles/*.yaml` → `checks`:* each profile says, per defect, whether it's enforced, from which severity it counts, and up to which severity it may be auto-fixed.
+  - No violation → **PASS**.
+  - Any violation beyond its fixable severity, any text, or a product cut off at the edge → **REJECT**.
+  - Otherwise → **AUTO_FIX**.
+  - The same defects can therefore give different verdicts under different profiles (tested in `tests/test_decide.py`).
+- *Methods:*
+  - **B0 / B1 rules (`rules.py`):** one measure per defect. B0 uses the whole-image version, B1 the product-aware one; that's the *only* difference, so B0 vs B1 is a clean test of USP 1 (C1). The threshold isn't hand-picked: each rule asks "is this more extreme than nearly all **clean training images**?" (empirical CDF of the clean distribution).
+  - **M1 gradient boosting (`models.py`):** LightGBM. For each defect, one 4-class model (severity 0–3) on all 75 DIP features. *Gradient boosting* builds many small decision trees one after another, each correcting the previous ones' mistakes. Feature importances (`decision_m1_importance.png`) keep it explainable.
+  - **M1g / M1a (ablation):** the same GBM on global-only or product-aware-only features, as a second test of C1 inside a learned model.
+  - **M2 CNN embeddings (`embeddings.py`):** a frozen ResNet-18 pretrained on ImageNet turns each image into 512 numbers, and a logistic regression per defect sits on top. No fine-tuning.
+  - **M3 fusion:** the GBM on DIP features plus 32 PCA-compressed CNN numbers.
+- *Operating point (`calibrate.py`):* one threshold per method, chosen on **val** to maximise macro-F1 while keeping the false-reject rate at or below 5%. It's reported once on **test**. `decision_curves.png` shows the full recall vs false-reject trade-off (USP 4).
+- *Metric definitions:*
+  - **macro-F1:** the mean of the 10 per-defect F1 scores.
+  - **defect recall:** the share of defective images that get at least one flag.
+  - **false-reject rate:** the share of clean images that get at least one flag.
+  - **macro AUC:** threshold-free ranking quality.
+
+**What C1 and C3 showed** (numbers: Results snapshot → `results/decision.json`; figures `decision_*.png`):
+1. **C1 is confirmed twice.** Product-aware rules (B1) beat global rules (B0) on macro-F1 and macro-AUC. The same holds inside gradient boosting: product-aware-only features beat global-only features. The gains are largest for colour cast, contrast and noise, exactly where Phase 3 predicted.
+2. **Learning on top of DIP features helps a lot.** M1 clearly beats the best rules, because it can combine several measures. For exposure, for example, no single number works.
+3. **CNN embeddings alone (M2) are the weakest learned method.** A 224 px ImageNet embedding doesn't encode "exactly white", "fill ratio" or "pixel count". Its scores are also badly calibrated across the 10 defect models: at any threshold that keeps false rejects under 5%, it flags almost nothing. Its macro-AUC shows it ranks defects better than chance, but worse than any DIP-feature method.
+4. **Fusion (M3) ≈ M1.** The CNN adds nothing measurable on top of the DIP features. M3 was chosen as the deployment model only because it had the highest *val* macro-F1, a rule fixed before looking at test; the gap to M1 is within noise.
+5. **Weak spots that stay weak:** text/watermark and exposure (see Phase 3 for why).
+6. **Real holdout:** not run yet; it needs your labels (`scripts/label_holdout.py`).
+
+_Modules added in later phases: fix (5), report + app (6)._
 
 ## 5. Data
 Full details are in `docs/DATASET.md`, the dataset card. Its counts are generated from `results/dataset_stats.json`.
@@ -223,6 +251,24 @@ Full details are in `docs/DATASET.md`, the dataset card. Its counts are generate
 **`results/dataset_stats.json`** (generated 2026-11-04T19:52:01+00:00)
 
 Clean sources kept: 400 of 900 candidates (262 product types). Split train/val/test: sources 280/60/60, synthetic images 1680/360/360. Full tables: `docs/DATASET.md` §7.
+
+**`results/decision.json`** (generated 2026-11-04T21:08:48+00:00)
+
+Synthetic test n=360 (threshold chosen on val n=360); real holdout: not run yet — no holdout images labelled.
+
+| method | macro-F1 | defect recall | false-reject rate | macro AUC | verdict acc. (strict) | ms/image* |
+|---|---|---|---|---|---|---|
+| B0 rules, global | 0.502 | 0.703 | 0.058 | 0.838 | 0.672 | 757 |
+| B1 rules, product-aware | 0.579 | 0.727 | 0.067 | 0.887 | 0.703 | 1596 |
+| M1 GBM, DIP features | 0.796 | 0.875 | 0.029 | 0.957 | 0.825 | 1596 |
+| M1g GBM, global features only | 0.709 | 0.812 | 0.077 | 0.921 | 0.772 | 757 |
+| M1a GBM, product-aware only | 0.770 | 0.855 | 0.038 | 0.958 | 0.808 | 1596 |
+| M2 CNN embeddings + LR | 0.000 | 0.000 | 0.000 | 0.772 | 0.289 | 1596 |
+| M3 fusion GBM (DIP + CNN) | 0.790 | 0.875 | 0.058 | 0.959 | 0.814 | 1596 |
+
+Deployment model (chosen on val): **M3 fusion GBM (DIP + CNN)**.
+
+_*ms = segmentation + measurement (timed inside 6 parallel workers, an upper bound) + model._
 
 **`results/measure_validation.json`** (generated 2026-11-04T21:01:21+00:00)
 
@@ -306,6 +352,10 @@ Mask confidence vs true IoU:
 | 2026-11-05 | Inspection segmenter = hybrid (S1 if IoU(S1, S3) ≥ τ else S3), τ chosen on val | Better than S3 alone on clean and degraded images, equal on composites, slightly lower on real photos. Its agreement value doubles as a confidence signal |
 | 2026-11-05 | Measures validated on train+val only (Spearman ρ vs severity, AUC vs clean) before any is used | Test stays untouched for Phase 4; bad measures are caught before they mislead a model |
 | 2026-11-05 | Near-white edge bands are not borders; text detection adds an orientation-free pass and background stroke density | Bugs found by the validation (19% false borders on clean images; diagonal watermarks missed) |
+| 2026-11-05 | Profiles gained a label-level `checks` block (enforce, min_sev, fix_max_sev) | Turns defects into verdicts in one transparent place per profile; the same image gets different verdicts under different profiles |
+| 2026-11-05 | Rule thresholds = empirical quantile of CLEAN training images; one operating threshold per method, chosen on val (macro-F1, false-reject ≤ 5%) | No hand-tuned numbers; one knob trades recall against seller friction (USP 4) |
+| 2026-11-05 | Macro-AUC added next to the operating-point metrics | M2's scores are badly calibrated across defects, so its operating-point result alone would be unfair to it |
+| 2026-11-05 | Deployment model = best val macro-F1 (M3 fusion; M1 statistically equal) | The rule was fixed before seeing test; it isn't changed afterwards |
 | 2026-11-05 | D11 JPEG not generated | It's a COULD item; dropped because of the deadline |
 | 2026-11-05 | Torch pinned in its own file, `requirements-torch-cpu.txt`, installed first | With one file and two indexes, `uv` took `tqdm` from the PyTorch index (wrong version) and a fresh install failed. Separate files keep each index for its own packages |
 
@@ -314,7 +364,7 @@ Mask confidence vs true IoU:
 - [x] **Phase 1 — Data:** ABO download + curation, GT masks, clean references, synthetic generator (D01–D10), group split, finegrain holdout, dataset card, contact sheets, generator tests
 - [x] **Phase 2 — Segmentation:** S1 classical, S2 GrabCut, S3 U²-Net (small + full), confidence score, val ablation (SE shape/size, threshold, reference, Canny), test evaluation on 4 sets, hybrid segmenter, figures
 - [x] **Phase 3 — Measurements + evidence maps:** 10 checks (global + product-aware, 75 features), evidence maps, cached feature table for 2,503 images, measurement validation (C5 included), two measurement bugs found and fixed
-- [ ] Phase 4 — Decision layer
+- [x] **Phase 4 — Decision layer:** verdict policy per profile, B0/B1 rules, M1 GBM (+ global/aware ablation), M2 CNN embeddings, M3 fusion, val calibration, operating curves, C1 + C3 write-up. Real holdout: waiting for labels
 - [ ] Phase 5 — Auto-fix + re-verify
 - [ ] Phase 6 — Report card + CLI + demo
 - [ ] Phase 7 — Evaluation & failure analysis
@@ -353,7 +403,21 @@ Mask confidence vs true IoU:
 22. **Q: Why measure the colour cast on the background and not on the whole image?** A: The whole-image average (gray-world) assumes the scene averages to grey, so a red product reads as a "red cast". The background of a product photo should be exactly white (a\* = b\* = 0), so any tint there *is* the cast.
 23. **Q: Which check is weakest, and why?** A: Text. Products carry legitimate printed text, products fill most of the frame so overlays land on them, and the segmenter sometimes treats a bold overlay as part of the product. I show this as a failure case rather than hide it.
 
+24. **Q: What is the difference between B0 and B1?** A: Only the region each measure is computed on: whole image (B0) vs product, background or edge band (B1). Everything else is identical, including how thresholds are learned, so any difference in results comes from product-aware measurement. B1 wins.
+25. **Q: Why gradient boosting and not a deep network on the pixels?** A: The DIP features already capture what the rules are about (exact white, fill ratio, noise level). A small boosted-tree model on 75 interpretable numbers trains in seconds on a CPU, shows which measurements it uses, and beat the CNN-embedding model here.
+26. **Q: How do you pick the operating threshold, and why not on test?** A: On validation I choose the threshold with the best macro-F1 while at most 5% of clean images are flagged. Choosing on test would make the test result optimistic, because test would no longer be unseen.
+27. **Q: What is the false-reject rate and why does a marketplace care?** A: It's the share of perfectly good images that the system flags. Every false reject costs a seller time and trust. A marketplace can move along the curve: catch more defects, at the price of annoying more sellers.
+28. **Q: Why does the CNN-embedding model do badly?** A: ImageNet features describe *what* is in the picture, not whether the background is exactly white, how many pixels there are, or how much of the frame the product fills. At 224 px, low resolution can't even be seen. Its probabilities also aren't calibrated across 10 separate classifiers.
+
 ## 10. Change log
+### 2026-11-05 — Phase 4: decision layer (C1, C3)
+- **What changed:**
+  - Added `src/shelfready/decide/` (`verdict`, `rules`, `calibrate`, `models`, `embeddings`) and `scripts/eval_decision.py`.
+  - Added the `checks` block to the three profiles, plus `tests/test_decide.py`.
+  - The deployment model bundle is saved to `data/models/inspector.joblib`.
+- **Why:** Phase 4 of PROJECT_BRIEF.md.
+- **How to verify:** `pytest -q`; `python scripts/eval_decision.py` (about 3 min after the first embedding run) reproduces `results/decision.json` and `reports/figures/decision_*.png`.
+
 ### 2026-11-05 — Phase 3: measurements + evidence maps
 - **What changed:**
   - Added `src/shelfready/measure/`: `regions`, `sharpness`, `noise`, `exposure`, `color`, `background`, `framing`, `resolution`, `text`, `border`, `pipeline`.

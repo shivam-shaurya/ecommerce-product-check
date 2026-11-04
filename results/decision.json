@@ -1,0 +1,1029 @@
+{
+  "meta": {
+    "generated_utc": "2026-11-04T21:08:48+00:00",
+    "seed": 42,
+    "versions": {
+      "python": "3.12.16",
+      "platform": "Windows-11-10.0.26300-SP0",
+      "numpy": "2.5.4",
+      "opencv-python": "5.0.0.93",
+      "scikit-image": "0.26.0",
+      "scipy": "1.18.1",
+      "pandas": "3.1.1",
+      "scikit-learn": "1.9.1",
+      "lightgbm": "4.7.0",
+      "torch": "2.15.0+cpu",
+      "torchvision": "0.29.2+cpu",
+      "matplotlib": "3.11.2",
+      "pyyaml": "6.0.3"
+    }
+  },
+  "protocol": "fit on train; threshold on val (max macro-F1, false-reject \u2264 0.05); report on test. Defect recall = defective images with \u22651 flag; false reject = clean images with \u22651 flag. Feature ms measured inside 6 parallel workers (upper bound); model ms measured here.",
+  "n": {
+    "train": 1680,
+    "val": 360,
+    "test": 360,
+    "real_holdout_labelled": 0
+  },
+  "real_holdout_status": "not run yet \u2014 no holdout images labelled",
+  "deployment_model": {
+    "method": "M3 fusion GBM (DIP + CNN)",
+    "chosen_by": "highest validation macro-F1 at its operating point",
+    "threshold": 0.75
+  },
+  "methods": {
+    "B0 rules, global": {
+      "threshold": 0.9979690823790953,
+      "val_macro_f1_at_threshold": 0.4836236892532092,
+      "macro_f1": 0.5019642727735958,
+      "defect_recall": 0.703125,
+      "false_reject_rate": 0.057692307692307696,
+      "per_defect": {
+        "D01": {
+          "precision": 0.7307692307692307,
+          "recall": 0.40425531914893614,
+          "f1": 0.5205479452054794,
+          "support": 47
+        },
+        "D02": {
+          "precision": 1.0,
+          "recall": 0.5714285714285714,
+          "f1": 0.7272727272727273,
+          "support": 35
+        },
+        "D03": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 35
+        },
+        "D04": {
+          "precision": 0.1111111111111111,
+          "recall": 0.027777777777777776,
+          "f1": 0.044444444444444446,
+          "support": 36
+        },
+        "D05": {
+          "precision": 0.8,
+          "recall": 0.125,
+          "f1": 0.21621621621621623,
+          "support": 32
+        },
+        "D06": {
+          "precision": 0.48484848484848486,
+          "recall": 0.9411764705882353,
+          "f1": 0.64,
+          "support": 34
+        },
+        "D07": {
+          "precision": 0.9642857142857143,
+          "recall": 0.8181818181818182,
+          "f1": 0.8852459016393442,
+          "support": 33
+        },
+        "D08": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 33
+        },
+        "D09": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 29
+        },
+        "D10": {
+          "precision": 0.9722222222222222,
+          "recall": 1.0,
+          "f1": 0.9859154929577465,
+          "support": 35
+        }
+      },
+      "macro_auc": 0.8384920178157893,
+      "severity_accuracy_on_detected": 0.7543859649122807,
+      "verdicts": {
+        "fashion_catalog": {
+          "accuracy": 0.6416666666666667,
+          "confusion_true_rows_pred_cols": {
+            "PASS": {
+              "PASS": 101,
+              "AUTO_FIX": 5,
+              "REJECT": 4
+            },
+            "AUTO_FIX": {
+              "PASS": 60,
+              "AUTO_FIX": 85,
+              "REJECT": 8
+            },
+            "REJECT": {
+              "PASS": 26,
+              "AUTO_FIX": 26,
+              "REJECT": 45
+            }
+          }
+        },
+        "secondary_lifestyle": {
+          "accuracy": 0.5972222222222222,
+          "confusion_true_rows_pred_cols": {
+            "PASS": {
+              "PASS": 123,
+              "AUTO_FIX": 3,
+              "REJECT": 5
+            },
+            "AUTO_FIX": {
+              "PASS": 80,
+              "AUTO_FIX": 50,
+              "REJECT": 7
+            },
+            "REJECT": {
+              "PASS": 35,
+              "AUTO_FIX": 15,
+              "REJECT": 42
+            }
+          }
+        },
+        "strict_white_bg": {
+          "accuracy": 0.6722222222222223,
+          "confusion_true_rows_pred_cols": {
+            "PASS": {
+              "PASS": 98,
+              "AUTO_FIX": 2,
+              "REJECT": 4
+            },
+            "AUTO_FIX": {
+              "PASS": 52,
+              "AUTO_FIX": 99,
+              "REJECT": 8
+            },
+            "REJECT": {
+              "PASS": 24,
+              "AUTO_FIX": 28,
+              "REJECT": 45
+            }
+          }
+        }
+      },
+      "ms_per_image": {
+        "segment": 0.0,
+        "measure": 756.9162694462445,
+        "model": 0.0018305555891452564
+      }
+    },
+    "B1 rules, product-aware": {
+      "threshold": 0.9941219839277251,
+      "val_macro_f1_at_threshold": 0.5594552248085801,
+      "macro_f1": 0.5793395844493959,
+      "defect_recall": 0.7265625,
+      "false_reject_rate": 0.0673076923076923,
+      "per_defect": {
+        "D01": {
+          "precision": 0.9375,
+          "recall": 0.3191489361702128,
+          "f1": 0.47619047619047616,
+          "support": 47
+        },
+        "D02": {
+          "precision": 0.8974358974358975,
+          "recall": 1.0,
+          "f1": 0.9459459459459459,
+          "support": 35
+        },
+        "D03": {
+          "precision": 0.75,
+          "recall": 0.08571428571428572,
+          "f1": 0.15384615384615385,
+          "support": 35
+        },
+        "D04": {
+          "precision": 0.2727272727272727,
+          "recall": 0.08333333333333333,
+          "f1": 0.1276595744680851,
+          "support": 36
+        },
+        "D05": {
+          "precision": 0.6341463414634146,
+          "recall": 0.8125,
+          "f1": 0.7123287671232876,
+          "support": 32
+        },
+        "D06": {
+          "precision": 0.4722222222222222,
+          "recall": 1.0,
+          "f1": 0.6415094339622641,
+          "support": 34
+        },
+        "D07": {
+          "precision": 0.7741935483870968,
+          "recall": 0.7272727272727273,
+          "f1": 0.75,
+          "support": 33
+        },
+        "D08": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 33
+        },
+        "D09": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 29
+        },
+        "D10": {
+          "precision": 0.9722222222222222,
+          "recall": 1.0,
+          "f1": 0.9859154929577465,
+          "support": 35
+        }
+      },
+      "macro_auc": 0.8865406982852209,
+      "severity_accuracy_on_detected": 0.7788461538461539,
+      "verdicts": {
+        "fashion_catalog": {
+          "accuracy": 0.6638888888888889,
+          "confusion_true_rows_pred_cols": {
+            "PASS": {
+              "PASS": 100,
+              "AUTO_FIX": 10,
+              "REJECT": 0
+            },
+            "AUTO_FIX": {
+              "PASS": 55,
+              "AUTO_FIX": 95,
+              "REJECT": 3
+            },
+            "REJECT": {
+              "PASS": 28,
+              "AUTO_FIX": 25,
+              "REJECT": 44
+            }
+          }
+        },
+        "secondary_lifestyle": {
+          "accuracy": 0.6805555555555556,
+          "confusion_true_rows_pred_cols": {
+            "PASS": {
+              "PASS": 119,
+              "AUTO_FIX": 12,
+              "REJECT": 0
+            },
+            "AUTO_FIX": {
+              "PASS": 50,
+              "AUTO_FIX": 84,
+              "REJECT": 3
+            },
+            "REJECT": {
+              "PASS": 32,
+              "AUTO_FIX": 18,
+              "REJECT": 42
+            }
+          }
+        },
+        "strict_white_bg": {
+          "accuracy": 0.7027777777777777,
+          "confusion_true_rows_pred_cols": {
+            "PASS": {
+              "PASS": 97,
+              "AUTO_FIX": 7,
+              "REJECT": 0
+            },
+            "AUTO_FIX": {
+              "PASS": 44,
+              "AUTO_FIX": 112,
+              "REJECT": 3
+            },
+            "REJECT": {
+              "PASS": 26,
+              "AUTO_FIX": 27,
+              "REJECT": 44
+            }
+          }
+        }
+      },
+      "ms_per_image": {
+        "segment": 838.6321680526534,
+        "measure": 756.9162694462445,
+        "model": 0.001290555681205458
+      }
+    },
+    "M1 GBM, DIP features": {
+      "threshold": 0.8300000000000001,
+      "val_macro_f1_at_threshold": 0.779975652975634,
+      "macro_f1": 0.7957269792810837,
+      "defect_recall": 0.875,
+      "false_reject_rate": 0.028846153846153848,
+      "per_defect": {
+        "D01": {
+          "precision": 0.926829268292683,
+          "recall": 0.8085106382978723,
+          "f1": 0.8636363636363636,
+          "support": 47
+        },
+        "D02": {
+          "precision": 0.9714285714285714,
+          "recall": 0.9714285714285714,
+          "f1": 0.9714285714285714,
+          "support": 35
+        },
+        "D03": {
+          "precision": 0.7777777777777778,
+          "recall": 0.2,
+          "f1": 0.3181818181818182,
+          "support": 35
+        },
+        "D04": {
+          "precision": 0.95,
+          "recall": 0.5277777777777778,
+          "f1": 0.6785714285714286,
+          "support": 36
+        },
+        "D05": {
+          "precision": 1.0,
+          "recall": 0.96875,
+          "f1": 0.9841269841269841,
+          "support": 32
+        },
+        "D06": {
+          "precision": 1.0,
+          "recall": 0.9705882352941176,
+          "f1": 0.9850746268656716,
+          "support": 34
+        },
+        "D07": {
+          "precision": 1.0,
+          "recall": 0.9393939393939394,
+          "f1": 0.96875,
+          "support": 33
+        },
+        "D08": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 33
+        },
+        "D09": {
+          "precision": 1.0,
+          "recall": 0.10344827586206896,
+          "f1": 0.1875,
+          "support": 29
+        },
+        "D10": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 35
+        }
+      },
+      "macro_auc": 0.9567986603081238,
+      "severity_accuracy_on_detected": 0.8598484848484849,
+      "verdicts": {
+        "fashion_catalog": {
+          "accuracy": 0.825,
+          "confusion_true_rows_pred_cols": {
+            "PASS": {
+              "PASS": 107,
+              "AUTO_FIX": 3,
+              "REJECT": 0
+            },
+            "AUTO_FIX": {
+              "PASS": 14,
+              "AUTO_FIX": 130,
+              "REJECT": 9
+            },
+            "REJECT": {
+              "PASS": 20,
+              "AUTO_FIX": 17,
+              "REJECT": 60
+            }
+          }
+        },
+        "secondary_lifestyle": {
+          "accuracy": 0.8083333333333333,
+          "confusion_true_rows_pred_cols": {
+            "PASS": {
+              "PASS": 128,
+              "AUTO_FIX": 3,
+              "REJECT": 0
+            },
+            "AUTO_FIX": {
+              "PASS": 21,
+              "AUTO_FIX": 107,
+              "REJECT": 9
+            },
+            "REJECT": {
+              "PASS": 27,
+              "AUTO_FIX": 9,
+              "REJECT": 56
+            }
+          }
+        },
+        "strict_white_bg": {
+          "accuracy": 0.825,
+          "confusion_true_rows_pred_cols": {
+            "PASS": {
+              "PASS": 101,
+              "AUTO_FIX": 3,
+              "REJECT": 0
+            },
+            "AUTO_FIX": {
+              "PASS": 14,
+              "AUTO_FIX": 136,
+              "REJECT": 9
+            },
+            "REJECT": {
+              "PASS": 18,
+              "AUTO_FIX": 19,
+              "REJECT": 60
+            }
+          }
+        }
+      },
+      "ms_per_image": {
+        "segment": 838.6321680526534,
+        "measure": 756.9162694462445,
+        "model": 0.08083138899463746
+      }
+    },
+    "M1g GBM, global features only": {
+      "threshold": 0.84,
+      "val_macro_f1_at_threshold": 0.7242665090980308,
+      "macro_f1": 0.7087756999047976,
+      "defect_recall": 0.8125,
+      "false_reject_rate": 0.07692307692307693,
+      "per_defect": {
+        "D01": {
+          "precision": 0.925,
+          "recall": 0.7872340425531915,
+          "f1": 0.8505747126436781,
+          "support": 47
+        },
+        "D02": {
+          "precision": 1.0,
+          "recall": 0.9428571428571428,
+          "f1": 0.9705882352941176,
+          "support": 35
+        },
+        "D03": {
+          "precision": 0.14285714285714285,
+          "recall": 0.02857142857142857,
+          "f1": 0.047619047619047616,
+          "support": 35
+        },
+        "D04": {
+          "precision": 0.5,
+          "recall": 0.19444444444444445,
+          "f1": 0.28,
+          "support": 36
+        },
+        "D05": {
+          "precision": 1.0,
+          "recall": 0.96875,
+          "f1": 0.9841269841269841,
+          "support": 32
+        },
+        "D06": {
+          "precision": 1.0,
+          "recall": 0.9411764705882353,
+          "f1": 0.9696969696969697,
+          "support": 34
+        },
+        "D07": {
+          "precision": 0.9666666666666667,
+          "recall": 0.8787878787878788,
+          "f1": 0.9206349206349206,
+          "support": 33
+        },
+        "D08": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 33
+        },
+        "D09": {
+          "precision": 0.5,
+          "recall": 0.034482758620689655,
+          "f1": 0.06451612903225806,
+          "support": 29
+        },
+        "D10": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 35
+        }
+      },
+      "macro_auc": 0.9213004375973576,
+      "severity_accuracy_on_detected": 0.8786610878661087,
+      "verdicts": {
+        "fashion_catalog": {
+          "accuracy": 0.7694444444444445,
+          "confusion_true_rows_pred_cols": {
+            "PASS": {
+              "PASS": 100,
+              "AUTO_FIX": 7,
+              "REJECT": 3
+            },
+            "AUTO_FIX": {
+              "PASS": 25,
+              "AUTO_FIX": 122,
+              "REJECT": 6
+            },
+            "REJECT": {
+              "PASS": 22,
+              "AUTO_FIX": 20,
+              "REJECT": 55
+            }
+          }
+        },
+        "secondary_lifestyle": {
+          "accuracy": 0.7527777777777778,
+          "confusion_true_rows_pred_cols": {
+            "PASS": {
+              "PASS": 123,
+              "AUTO_FIX": 5,
+              "REJECT": 3
+            },
+            "AUTO_FIX": {
+              "PASS": 34,
+              "AUTO_FIX": 97,
+              "REJECT": 6
+            },
+            "REJECT": {
+              "PASS": 30,
+              "AUTO_FIX": 11,
+              "REJECT": 51
+            }
+          }
+        },
+        "strict_white_bg": {
+          "accuracy": 0.7722222222222223,
+          "confusion_true_rows_pred_cols": {
+            "PASS": {
+              "PASS": 96,
+              "AUTO_FIX": 5,
+              "REJECT": 3
+            },
+            "AUTO_FIX": {
+              "PASS": 26,
+              "AUTO_FIX": 127,
+              "REJECT": 6
+            },
+            "REJECT": {
+              "PASS": 22,
+              "AUTO_FIX": 20,
+              "REJECT": 55
+            }
+          }
+        }
+      },
+      "ms_per_image": {
+        "segment": 0.0,
+        "measure": 756.9162694462445,
+        "model": 0.07243472242003514
+      }
+    },
+    "M1a GBM, product-aware only": {
+      "threshold": 0.885,
+      "val_macro_f1_at_threshold": 0.7633884724677832,
+      "macro_f1": 0.7696641504648738,
+      "defect_recall": 0.85546875,
+      "false_reject_rate": 0.038461538461538464,
+      "per_defect": {
+        "D01": {
+          "precision": 0.9230769230769231,
+          "recall": 0.7659574468085106,
+          "f1": 0.8372093023255814,
+          "support": 47
+        },
+        "D02": {
+          "precision": 0.9705882352941176,
+          "recall": 0.9428571428571428,
+          "f1": 0.9565217391304348,
+          "support": 35
+        },
+        "D03": {
+          "precision": 0.8,
+          "recall": 0.11428571428571428,
+          "f1": 0.2,
+          "support": 35
+        },
+        "D04": {
+          "precision": 1.0,
+          "recall": 0.5,
+          "f1": 0.6666666666666666,
+          "support": 36
+        },
+        "D05": {
+          "precision": 0.96875,
+          "recall": 0.96875,
+          "f1": 0.96875,
+          "support": 32
+        },
+        "D06": {
+          "precision": 1.0,
+          "recall": 0.9117647058823529,
+          "f1": 0.9538461538461539,
+          "support": 34
+        },
+        "D07": {
+          "precision": 1.0,
+          "recall": 0.9696969696969697,
+          "f1": 0.9846153846153847,
+          "support": 33
+        },
+        "D08": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 33
+        },
+        "D09": {
+          "precision": 1.0,
+          "recall": 0.06896551724137931,
+          "f1": 0.12903225806451613,
+          "support": 29
+        },
+        "D10": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 35
+        }
+      },
+      "macro_auc": 0.9579825642725421,
+      "severity_accuracy_on_detected": 0.8705882352941177,
+      "verdicts": {
+        "fashion_catalog": {
+          "accuracy": 0.8055555555555556,
+          "confusion_true_rows_pred_cols": {
+            "PASS": {
+              "PASS": 105,
+              "AUTO_FIX": 5,
+              "REJECT": 0
+            },
+            "AUTO_FIX": {
+              "PASS": 18,
+              "AUTO_FIX": 129,
+              "REJECT": 6
+            },
+            "REJECT": {
+              "PASS": 21,
+              "AUTO_FIX": 20,
+              "REJECT": 56
+            }
+          }
+        },
+        "secondary_lifestyle": {
+          "accuracy": 0.7888888888888889,
+          "confusion_true_rows_pred_cols": {
+            "PASS": {
+              "PASS": 126,
+              "AUTO_FIX": 5,
+              "REJECT": 0
+            },
+            "AUTO_FIX": {
+              "PASS": 25,
+              "AUTO_FIX": 106,
+              "REJECT": 6
+            },
+            "REJECT": {
+              "PASS": 28,
+              "AUTO_FIX": 12,
+              "REJECT": 52
+            }
+          }
+        },
+        "strict_white_bg": {
+          "accuracy": 0.8083333333333333,
+          "confusion_true_rows_pred_cols": {
+            "PASS": {
+              "PASS": 100,
+              "AUTO_FIX": 4,
+              "REJECT": 0
+            },
+            "AUTO_FIX": {
+              "PASS": 18,
+              "AUTO_FIX": 135,
+              "REJECT": 6
+            },
+            "REJECT": {
+              "PASS": 19,
+              "AUTO_FIX": 22,
+              "REJECT": 56
+            }
+          }
+        }
+      },
+      "ms_per_image": {
+        "segment": 838.6321680526534,
+        "measure": 756.9162694462445,
+        "model": 0.06829750006242345
+      }
+    },
+    "M2 CNN embeddings + LR": {
+      "threshold": 1.0,
+      "val_macro_f1_at_threshold": 0.0,
+      "macro_f1": 0.0,
+      "defect_recall": 0.0,
+      "false_reject_rate": 0.0,
+      "per_defect": {
+        "D01": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 47
+        },
+        "D02": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 35
+        },
+        "D03": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 35
+        },
+        "D04": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 36
+        },
+        "D05": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 32
+        },
+        "D06": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 34
+        },
+        "D07": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 33
+        },
+        "D08": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 33
+        },
+        "D09": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 29
+        },
+        "D10": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 35
+        }
+      },
+      "macro_auc": 0.7724333466930674,
+      "severity_accuracy_on_detected": 0.0,
+      "verdicts": {
+        "fashion_catalog": {
+          "accuracy": 0.3055555555555556,
+          "confusion_true_rows_pred_cols": {
+            "PASS": {
+              "PASS": 110,
+              "AUTO_FIX": 0,
+              "REJECT": 0
+            },
+            "AUTO_FIX": {
+              "PASS": 153,
+              "AUTO_FIX": 0,
+              "REJECT": 0
+            },
+            "REJECT": {
+              "PASS": 97,
+              "AUTO_FIX": 0,
+              "REJECT": 0
+            }
+          }
+        },
+        "secondary_lifestyle": {
+          "accuracy": 0.3638888888888889,
+          "confusion_true_rows_pred_cols": {
+            "PASS": {
+              "PASS": 131,
+              "AUTO_FIX": 0,
+              "REJECT": 0
+            },
+            "AUTO_FIX": {
+              "PASS": 137,
+              "AUTO_FIX": 0,
+              "REJECT": 0
+            },
+            "REJECT": {
+              "PASS": 92,
+              "AUTO_FIX": 0,
+              "REJECT": 0
+            }
+          }
+        },
+        "strict_white_bg": {
+          "accuracy": 0.28888888888888886,
+          "confusion_true_rows_pred_cols": {
+            "PASS": {
+              "PASS": 104,
+              "AUTO_FIX": 0,
+              "REJECT": 0
+            },
+            "AUTO_FIX": {
+              "PASS": 159,
+              "AUTO_FIX": 0,
+              "REJECT": 0
+            },
+            "REJECT": {
+              "PASS": 97,
+              "AUTO_FIX": 0,
+              "REJECT": 0
+            }
+          }
+        }
+      },
+      "ms_per_image": {
+        "segment": 838.6321680526534,
+        "measure": 756.9162694462445,
+        "model": 0.11134972220234987
+      }
+    },
+    "M3 fusion GBM (DIP + CNN)": {
+      "threshold": 0.75,
+      "val_macro_f1_at_threshold": 0.7839505053715288,
+      "macro_f1": 0.7901376884636301,
+      "defect_recall": 0.875,
+      "false_reject_rate": 0.057692307692307696,
+      "per_defect": {
+        "D01": {
+          "precision": 0.9047619047619048,
+          "recall": 0.8085106382978723,
+          "f1": 0.8539325842696629,
+          "support": 47
+        },
+        "D02": {
+          "precision": 0.9722222222222222,
+          "recall": 1.0,
+          "f1": 0.9859154929577465,
+          "support": 35
+        },
+        "D03": {
+          "precision": 0.5454545454545454,
+          "recall": 0.17142857142857143,
+          "f1": 0.2608695652173913,
+          "support": 35
+        },
+        "D04": {
+          "precision": 0.7857142857142857,
+          "recall": 0.6111111111111112,
+          "f1": 0.6875,
+          "support": 36
+        },
+        "D05": {
+          "precision": 1.0,
+          "recall": 0.96875,
+          "f1": 0.9841269841269841,
+          "support": 32
+        },
+        "D06": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 34
+        },
+        "D07": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 33
+        },
+        "D08": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 33
+        },
+        "D09": {
+          "precision": 1.0,
+          "recall": 0.06896551724137931,
+          "f1": 0.12903225806451613,
+          "support": 29
+        },
+        "D10": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 35
+        }
+      },
+      "macro_auc": 0.9586811180613319,
+      "severity_accuracy_on_detected": 0.862453531598513,
+      "verdicts": {
+        "fashion_catalog": {
+          "accuracy": 0.8111111111111111,
+          "confusion_true_rows_pred_cols": {
+            "PASS": {
+              "PASS": 103,
+              "AUTO_FIX": 6,
+              "REJECT": 1
+            },
+            "AUTO_FIX": {
+              "PASS": 14,
+              "AUTO_FIX": 129,
+              "REJECT": 10
+            },
+            "REJECT": {
+              "PASS": 20,
+              "AUTO_FIX": 17,
+              "REJECT": 60
+            }
+          }
+        },
+        "secondary_lifestyle": {
+          "accuracy": 0.7972222222222223,
+          "confusion_true_rows_pred_cols": {
+            "PASS": {
+              "PASS": 124,
+              "AUTO_FIX": 6,
+              "REJECT": 1
+            },
+            "AUTO_FIX": {
+              "PASS": 20,
+              "AUTO_FIX": 107,
+              "REJECT": 10
+            },
+            "REJECT": {
+              "PASS": 26,
+              "AUTO_FIX": 10,
+              "REJECT": 56
+            }
+          }
+        },
+        "strict_white_bg": {
+          "accuracy": 0.8138888888888889,
+          "confusion_true_rows_pred_cols": {
+            "PASS": {
+              "PASS": 98,
+              "AUTO_FIX": 5,
+              "REJECT": 1
+            },
+            "AUTO_FIX": {
+              "PASS": 14,
+              "AUTO_FIX": 135,
+              "REJECT": 10
+            },
+            "REJECT": {
+              "PASS": 18,
+              "AUTO_FIX": 19,
+              "REJECT": 60
+            }
+          }
+        }
+      },
+      "ms_per_image": {
+        "segment": 838.6321680526534,
+        "measure": 756.9162694462445,
+        "model": 0.09139250000266151
+      }
+    }
+  },
+  "m1_top_features_gain": {
+    "res_longest": 31433.59112894174,
+    "frame_fill_product": 28983.027907620104,
+    "bg_mean_de_bg": 23104.82683544827,
+    "noise_sigma_bg": 20009.414687326822,
+    "border_width_mean": 18954.449910374846,
+    "exp_clip_high_global": 11787.561811399846,
+    "noise_sigma_product": 11162.462264112917,
+    "border_contrast_mean": 11108.240223099523,
+    "cast_chroma_bg": 10982.830037794092,
+    "noise_sigma_global": 10103.989562462639,
+    "frame_offset_global": 9455.613172285852,
+    "bg_meanL_bg": 8165.444607266316,
+    "con_p5_95_product": 7740.819690385068,
+    "cast_a_bg": 7577.818088746015,
+    "res_detail_ratio": 7551.011518627442,
+    "sharp_lapvar_edge": 7484.2929811040885,
+    "text_stroke_global": 7060.005579397581,
+    "bg_white_frac_border": 6817.3168213054605,
+    "noise_impulse_product": 6647.072625393623,
+    "frame_fill_global": 6439.063349730176,
+    "exp_p5_product": 6192.924884424504,
+    "con_rms_product": 6144.490926972743,
+    "frame_offset_product": 5562.061477320839,
+    "exp_clip_high_product": 5516.1236535385515,
+    "cast_a_global": 5400.966866488127
+  }
+}
