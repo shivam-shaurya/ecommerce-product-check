@@ -174,7 +174,41 @@ Diagram source: `docs/figures/pipeline.mmd` (exported to PNG in Phase 8).
 7. **On real photos (finegrain) every method drops a lot**, mostly on cluttered user photos. Real packshots on white are segmented well. This is the synthetic-vs-real gap, to be discussed in Phase 7.
 8. **Confidence works:** S1's confidence score separates good from bad masks very well (high AUC). In Phase 5 this decides when background whitening is safe.
 
-_Modules added in later phases: measure + evidence (3), decide (4), fix (5), report + app (6)._
+### 4.10 Product-aware measurements — `src/shelfready/measure/` (Phase 3)
+**The idea (USP 1):** every check is computed twice. Once on the **whole image** (the *global* baseline that a naive inspector would use), and once on the **right region** (*product-aware*): the product, the background, or a thin band around the product's edge. `regions.py: make_regions()` builds these regions from the inspection mask. Erosion gives the product interior, dilation gives the background clear of the soft edge, and the difference between the two is the edge band.
+
+| Check | File / function | DIP concept in plain words | Global vs product-aware |
+|---|---|---|---|
+| Sharpness | `sharpness.py` | **Variance of the Laplacian:** the Laplacian is a second-derivative filter that lights up at edges, and blur removes edges, so the variance drops. **Tenengrad:** the average squared Sobel gradient. **FFT ratio:** the share of energy at high spatial frequencies, after a Hann window. | whole image vs edge band / product |
+| Noise | `noise.py` | **Immerkær's method:** a 3×3 kernel that gives zero on smooth, planar image areas, so what's left is noise; its mean absolute response estimates σ. Also an impulse share: pixels far from their 3×3 median indicate salt-and-pepper noise. | whole image vs background (which should be flat) / product |
+| Exposure | `exposure.py` | The **L\* histogram**: mean, 5th and 95th percentiles, clipped highlights (a channel stuck at 255) and crushed shadows, and colour saturation. | whole image (dominated by the white canvas) vs product |
+| Contrast | `exposure.py` | **RMS contrast** = standard deviation of L\*; also the robust 5–95 percentile spread. | whole image vs product |
+| Colour cast | `color.py` | **Mean a\*, b\*** of pixels that should be neutral. The global version is the *gray-world* assumption (the scene averages to grey), so a red product reads as a "red cast". | whole image vs **background**, which should be exactly a\* = b\* = 0 |
+| Background | `background.py` | Share of pixels within **ΔE ≤ 3** of pure white, plus local standard deviation (**texture**, from box filters). | share of *all* pixels (falls just because the product is big) vs share of *background* pixels |
+| Framing | `framing.py` | **Bounding box** and **centroid** (image moments) → fill ratio, centre offset, and edge contact (cut-off). | box around every non-white pixel (breaks on a coloured background) vs box of the product mask |
+| Resolution | `resolution.py` | Pixel size of the *original* upload, plus a **spectral detail ratio**: an enlarged image has little energy near the highest frequencies. | same |
+| Text / watermark | `text.py` | **Morphological gradient** (dilation − erosion) → threshold → **closing** to join letters into words (a horizontal SE for normal text, a round SE plus a rotated-rectangle test for diagonal watermarks) → **connected components** filtered by size, aspect ratio and fill. Also **stroke density on the background**. | all candidates vs candidates on the background (packaging text on the product is legitimate) |
+| Border | `border.py` | **Row/column profiles** at each edge: grow the band while rows stay uniform and match the outermost row. **Hough transform** counts long straight lines parallel to an edge. A near-white band is just margin, not a frame. | same |
+
+**Evidence maps — `src/shelfready/evidence/maps.py: all_evidence()`:** a block-wise sharpness heatmap, a noise map, a red overlay on non-white background pixels, clipped-pixel overlays, the bounding box with centre and fill %, text boxes (red on the background, orange on the product) and the detected border band. Picture: `reports/figures/evidence_grid.png`.
+
+**Measurement validation — `scripts/extract_features.py: validate()`:** before any measure is trusted, it's checked against the known defect parameters, using train and val only.
+- **Spearman ρ:** does the measure rise or fall steadily with the defect severity? It's rank-based, so only the order matters.
+- **AUC:** how well does the measure on its own separate defective from clean images? 1 = perfectly, 0.5 = no better than chance.
+
+Results: Results snapshot and `reports/figures/measure_validation.png`.
+
+**What the validation showed (honest reading):**
+1. **Product-aware clearly wins for contrast, colour cast and background.** Global contrast is swamped by the white canvas. Global colour cast (gray-world) is fooled by the product's own colour. The global white fraction falls just because the product is big.
+2. **Sharpness: no gain from masking on this dataset.** The "dilution" argument needs a lot of flat background, but our clean references fill 87–95% of the frame on purpose. The effect should appear when the product is small (FRAMING images); C1 in Phase 4 tests that properly.
+3. **Laplacian variance is the best sharpness measure** (C5): its AUC is above Tenengrad and the FFT ratio.
+4. **Two bugs were found by the validation and fixed:**
+   - The white margin around products was being read as a "border" on about 1 in 5 clean images. Near-white bands are now ignored, and the border AUC went to 1.0.
+   - Diagonal watermarks were missed. A second, orientation-free closing was added.
+5. **Exposure is fundamentally ambiguous for a single measure.** A dark product and an under-exposed light product have the same mean L\*: the clean range spans most of the scale. Histogram-shape features (percentiles, saturation, clipping) were added for the learned models.
+6. **Text is the weakest check.** Clean products carry packaging text, and because products fill about 90% of the frame, overlay text mostly lands *on* the product. Worse, the segmenter sometimes counts a bold overlay as part of the product (see the TEXT row of `evidence_grid.png`). This goes in the failure analysis. A learned text detector (C7, EasyOCR) is the obvious remedy, but it's a COULD item.
+
+_Modules added in later phases: decide (4), fix (5), report + app (6)._
 
 ## 5. Data
 Full details are in `docs/DATASET.md`, the dataset card. Its counts are generated from `results/dataset_stats.json`.
@@ -189,6 +223,28 @@ Full details are in `docs/DATASET.md`, the dataset card. Its counts are generate
 **`results/dataset_stats.json`** (generated 2026-11-04T19:52:01+00:00)
 
 Clean sources kept: 400 of 900 candidates (262 product types). Split train/val/test: sources 280/60/60, synthetic images 1680/360/360. Full tables: `docs/DATASET.md` §7.
+
+**`results/measure_validation.json`** (generated 2026-11-04T21:01:21+00:00)
+
+2503 images featurised, 75 features. Train+val images that are clean or carry only the checked defect:
+
+| check | n | global ρ | global AUC | product-aware ρ | product-aware AUC |
+|---|---|---|---|---|---|
+| sharpness: Laplacian variance | 667 | -0.597 | 0.969 | -0.600 | 0.971 |
+| sharpness: Tenengrad | 667 | -0.503 | 0.892 | -0.447 | 0.845 |
+| sharpness: FFT high-frequency ratio | 667 | -0.534 | 0.916 | -0.482 | 0.878 |
+| noise σ (Immerkær) | 660 | +0.617 | 0.997 | +0.621 | 1.000 |
+| exposure: mean L* | 660 | +0.237 | 0.563 | +0.238 | 0.542 |
+| contrast: RMS of L* | 659 | -0.133 | 0.607 | -0.466 | 0.872 |
+| colour cast: chroma | 670 | +0.541 | 0.915 | +0.698 | 0.997 |
+| background: white fraction | 642 | -0.572 | 0.998 | -0.729 | 1.000 |
+| framing: fill ratio | 678 | -0.658 | 1.000 | -0.652 | 0.995 |
+| resolution: longest side | 656 | -1.000 | 1.000 | -1.000 | 1.000 |
+| exposure: 95th percentile L* | 660 | +nan | 0.500 | +0.158 | 0.585 |
+| exposure: clipped highlights | 660 | +0.107 | 0.520 | +0.089 | 0.564 |
+| text: candidate area | 665 | +0.075 | 0.554 | +0.145 | 0.577 |
+| text: stroke density | 665 | +0.063 | 0.550 | +0.260 | 0.609 |
+| border: band width | 672 | +1.000 | 1.000 | +1.000 | 1.000 |
 
 **`results/segmentation.json`** (generated 2026-11-04T20:27:55+00:00)
 
@@ -226,23 +282,6 @@ Mask confidence vs true IoU:
 |---|---|---|---|
 | S1 | 0.867 | 0.988 | 0.458 |
 | S3 | 0.632 | 0.885 | 0.200 |
-
-**`results/segmenter_choice.json`** (generated 2026-11-04T20:32:35+00:00)
-
-| key | value |
-|---|---|
-| segmenter | hybrid |
-| tau | 0.7000 |
-| s1_config.reference | border |
-| s1_config.border_fraction | 0.0200 |
-| s1_config.threshold | 5.0000 |
-| s1_config.min_threshold | 4.0000 |
-| s1_config.open_kernel | 3 |
-| s1_config.close_kernel | 11 |
-| s1_config.se_shape | ellipse |
-| s1_config.keep_component_ratio | 0.0500 |
-| s1_config.min_area_fraction | 0.0020 |
-| s1_config.canny_refine | True |
 <!-- RESULTS_SNAPSHOT_END -->
 
 ## 7. Decisions log
@@ -265,6 +304,8 @@ Mask confidence vs true IoU:
 | 2026-11-05 | Segmentation benchmark uses dedicated composites (every val/test source × 6 background styles) | The natural D06 images were too few for per-style numbers (34 in test). Composites have an exact GT |
 | 2026-11-05 | Accuracy evaluated in parallel; speed timed separately, one image at a time | Sequential evaluation of all methods would take more than 30 min; timing in parallel would be distorted by contention |
 | 2026-11-05 | Inspection segmenter = hybrid (S1 if IoU(S1, S3) ≥ τ else S3), τ chosen on val | Better than S3 alone on clean and degraded images, equal on composites, slightly lower on real photos. Its agreement value doubles as a confidence signal |
+| 2026-11-05 | Measures validated on train+val only (Spearman ρ vs severity, AUC vs clean) before any is used | Test stays untouched for Phase 4; bad measures are caught before they mislead a model |
+| 2026-11-05 | Near-white edge bands are not borders; text detection adds an orientation-free pass and background stroke density | Bugs found by the validation (19% false borders on clean images; diagonal watermarks missed) |
 | 2026-11-05 | D11 JPEG not generated | It's a COULD item; dropped because of the deadline |
 | 2026-11-05 | Torch pinned in its own file, `requirements-torch-cpu.txt`, installed first | With one file and two indexes, `uv` took `tqdm` from the PyTorch index (wrong version) and a fresh install failed. Separate files keep each index for its own packages |
 
@@ -272,7 +313,7 @@ Mask confidence vs true IoU:
 - [x] **Phase 0 — Setup:** scaffold, venv, pinned requirements, config loader, CLI, guide skeleton, tests, first commit
 - [x] **Phase 1 — Data:** ABO download + curation, GT masks, clean references, synthetic generator (D01–D10), group split, finegrain holdout, dataset card, contact sheets, generator tests
 - [x] **Phase 2 — Segmentation:** S1 classical, S2 GrabCut, S3 U²-Net (small + full), confidence score, val ablation (SE shape/size, threshold, reference, Canny), test evaluation on 4 sets, hybrid segmenter, figures
-- [ ] Phase 3 — Measurements + evidence maps
+- [x] **Phase 3 — Measurements + evidence maps:** 10 checks (global + product-aware, 75 features), evidence maps, cached feature table for 2,503 images, measurement validation (C5 included), two measurement bugs found and fixed
 - [ ] Phase 4 — Decision layer
 - [ ] Phase 5 — Auto-fix + re-verify
 - [ ] Phase 6 — Report card + CLI + demo
@@ -307,7 +348,21 @@ Mask confidence vs true IoU:
 18. **Q: Why combine S1 and U²-Net instead of using only the neural network?** A: The classical method is more precise and faster on plain backgrounds, which is most marketplace images. The network is more robust on textured backgrounds. When two independent methods agree, the result is very likely right; when they disagree, we fall back to the robust one and know to be careful.
 19. **Q: Isn't U²-Net a black box?** A: The network is, but its use isn't. Resizing, normalisation, thresholding and clean-up are our own visible code, and it's compared fairly against the classical methods on the same images and metrics.
 
+20. **Q: Why the variance of the Laplacian as a sharpness measure?** A: The Laplacian is a second-derivative filter, so it responds strongly at edges and fine texture. Blur removes exactly those, so the spread (variance) of the Laplacian response drops. On our data it separated blurred from sharp images better than Tenengrad or the FFT ratio.
+21. **Q: How do you estimate noise without a clean reference?** A: Immerkær's method uses a 3×3 kernel built from two Laplacians that cancels any locally smooth (planar) image structure, so what's left is mostly noise. I measure it on the background, which should be perfectly flat.
+22. **Q: Why measure the colour cast on the background and not on the whole image?** A: The whole-image average (gray-world) assumes the scene averages to grey, so a red product reads as a "red cast". The background of a product photo should be exactly white (a\* = b\* = 0), so any tint there *is* the cast.
+23. **Q: Which check is weakest, and why?** A: Text. Products carry legitimate printed text, products fill most of the frame so overlays land on them, and the segmenter sometimes treats a bold overlay as part of the product. I show this as a failure case rather than hide it.
+
 ## 10. Change log
+### 2026-11-05 — Phase 3: measurements + evidence maps
+- **What changed:**
+  - Added `src/shelfready/measure/`: `regions`, `sharpness`, `noise`, `exposure`, `color`, `background`, `framing`, `resolution`, `text`, `border`, `pipeline`.
+  - Added `src/shelfready/evidence/maps.py` and `src/shelfready/segment/select.py` (the hybrid segmenter used by inspection).
+  - Added `scripts/extract_features.py` and the tests `tests/test_measure.py` and `tests/test_fix.py`.
+  - Border and text measurement bugs were found by the validation and fixed.
+- **Why:** Phase 3 of PROJECT_BRIEF.md.
+- **How to verify:** `pytest -q`. `python scripts/extract_features.py --workers 6` (about 11 min) reproduces `data/features/features.parquet`, `results/measure_validation.json` and `reports/figures/{measure_validation,evidence_grid}.png`.
+
 ### 2026-11-05 — Phase 2: segmentation (C2)
 - **What changed:**
   - Added `src/shelfready/segment/` (`classical`, `grabcut`, `learned`, `postprocess`, `confidence`) and `src/shelfready/report/` (`style`, `figures`).

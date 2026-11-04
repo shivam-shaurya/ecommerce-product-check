@@ -134,6 +134,22 @@ def test_border_detected_with_width():
     assert g0["border_sides"] == 0
 
 
+def test_white_margin_is_not_a_border():
+    img = np.full((200, 200, 3), 255, np.uint8)
+    img[20:180, 20:180] = (30, 60, 120)  # product with a 20-px white margin all round
+    f = measure_border(img, rgb_to_lab(img), cv2.cvtColor(img, cv2.COLOR_RGB2GRAY))
+    assert f["border_sides"] == 0
+
+
+def test_diagonal_watermark_found():
+    img = np.full((512, 512), 255, np.uint8)
+    layer = np.zeros_like(img)
+    cv2.putText(layer, "SAMPLE", (80, 290), cv2.FONT_HERSHEY_DUPLEX, 3.0, 255, 8, cv2.LINE_AA)
+    layer = cv2.warpAffine(layer, cv2.getRotationMatrix2D((256, 256), 30, 1.0), (512, 512))
+    img[layer > 127] = 120
+    assert len(text_candidates(img)) >= 1
+
+
 def test_text_candidates_find_overlaid_words():
     img = np.full((512, 512), 255, np.uint8)
     cv2.putText(img, "SALE 50% OFF", (60, 460), cv2.FONT_HERSHEY_DUPLEX, 1.6, 0, 3, cv2.LINE_AA)

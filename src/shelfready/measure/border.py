@@ -37,7 +37,10 @@ def measure_border(rgb: np.ndarray, lab: np.ndarray, gray: np.ndarray) -> dict:
         widths.append(wd)
         contrasts.append(c)
         colours.append(rot[0].mean(axis=0))
-    framed = [wd > 0 and c > 8 for wd, c in zip(widths, contrasts)]
+    white = np.array([100.0, 0.0, 0.0])
+    # A near-white band is just the white margin around the product, not a frame
+    framed = [wd > 0 and c > 8 and np.linalg.norm(col - white) >= 3
+              for wd, c, col in zip(widths, contrasts, colours)]
     # Hough transform: count long straight lines parallel to an edge, close to it
     edges = cv2.Canny(gray, 50, 150)
     lines = cv2.HoughLinesP(edges, 1, np.pi / 180, threshold=int(0.3 * min(h, w)),
@@ -48,7 +51,7 @@ def measure_border(rgb: np.ndarray, lab: np.ndarray, gray: np.ndarray) -> dict:
             horiz, vert = abs(y1 - y2) <= 2, abs(x1 - x2) <= 2
             if (horiz and min(y1, h - y1) < max_w) or (vert and min(x1, w - x1) < max_w):
                 near_edge += 1
-    white_frame = all(np.linalg.norm(c - np.array([100, 0, 0])) < 3 for c in colours)
+    white_frame = all(np.linalg.norm(c - white) < 3 for c in colours)
     return {"border_sides": float(sum(framed)),
             "border_width_mean": float(np.mean([wd for wd, f in zip(widths, framed) if f]) if any(framed) else 0.0),
             "border_contrast_mean": float(np.mean(contrasts)),

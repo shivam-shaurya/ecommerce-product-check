@@ -9,7 +9,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from shelfready.report.style import INK2, SERIES, apply_style
+from shelfready.report.style import INK, INK2, SERIES, apply_style
 
 METHOD_ORDER = ["S1", "S1_white", "S2", "S3", "S3_full"]
 METHOD_LABEL = {"S1": "S1 classical", "S1_white": "S1 (ΔE from white)", "S2": "S2 GrabCut",
@@ -31,6 +31,171 @@ def _clean_axes(axes) -> None:
         ax.grid(False)
         for s in ax.spines.values():
             s.set_visible(False)
+
+
+def measure_validation_figure(val: dict, out: Path) -> None:
+    """Two panels: |Spearman ρ| with severity and AUC (defective vs clean), global vs product-aware."""
+    apply_style()
+    names = list(val)
+    y = np.arange(len(names))
+    fig, axes = plt.subplots(1, 2, figsize=(11, 0.42 * len(names) + 1.4), sharey=True)
+    for ax, key, title in ((axes[0], "spearman", "|Spearman ρ| with defect severity"),
+                           (axes[1], "auc", "AUC: defective vs clean")):
+        for i, (kind, label) in enumerate((("global", "global (baseline)"), ("product_aware", "product-aware"))):
+            vals = [abs(val[n][kind][key]) for n in names]
+            ax.barh(y + (i - 0.5) * 0.38, vals, 0.34, color=SERIES[i], label=label)
+        ax.set_title(title)
+        ax.set_xlim(0, 1)
+        ax.invert_yaxis()
+    axes[0].set_yticks(y, names)
+    axes[1].legend(loc="lower right")
+    fig.tight_layout()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out, dpi=130)
+    plt.close(fig)
+
+
+EVIDENCE_FOR = {"D01": ("sharpness", "BLUR → sharpness heatmap"), "D02": ("noise", "NOISE → noise map"),
+                "D03": ("clipping", "EXPOSURE → clipped pixels"), "D06": ("background", "NON_WHITE_BG → non-white overlay"),
+                "D07": ("framing", "FRAMING → box, centre, fill"), "D09": ("text", "TEXT → candidate boxes"),
+                "D10": ("border", "BORDER → detected band")}
+
+
+def evidence_grid(df: pd.DataFrame, side: int, out: Path) -> None:
+    """One row per defect: input | inspection mask | the evidence map that explains the flag."""
+    from shelfready.config import PROJECT_ROOT
+    from shelfready.evidence.maps import all_evidence
+    from shelfready.io import make_working_copy, read_image
+    from shelfready.measure.pipeline import measure_all
+
+    apply_style()
+    rows = []
+    for code in EVIDENCE_FOR:
+        c = df[(df["n_defects"] == 1) & (df[code] >= 2)].sort_values("image_id")
+        if len(c):
+            rows.append((code, c.iloc[0]))
+    fig, axes = plt.subplots(len(rows), 3, figsize=(8.4, 2.8 * len(rows)), squeeze=False)
+    for r, (code, row) in enumerate(rows):
+        wi = make_working_copy(read_image(PROJECT_ROOT / row["image_path"]), side)
+        mask = cv2.imread(str(PROJECT_ROOT / "data/masks_pred/hybrid" / f"{row['image_id']}.png"), 0)
+        feats, art = measure_all(wi, mask)
+        ev = all_evidence(wi, mask, feats, art)
+        key, label = EVIDENCE_FOR[code]
+        axes[r, 0].imshow(wi.rgb)
+        axes[r, 0].set_title(f"{row['image_id'][-14:]} ({row['defects']})", fontsize=7)
+        axes[r, 1].imshow(_overlay(wi.rgb, mask))
+        axes[r, 1].set_title("inspection mask (hybrid)", fontsize=8)
+        axes[r, 2].imshow(ev[key])
+        axes[r, 2].set_title(label, fontsize=8)
+    _clean_axes(axes)
+    fig.tight_layout()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out, dpi=110)
+    plt.close(fig)
+
+
+MAIN_METHODS = ["B0 rules, global", "B1 rules, product-aware", "M1 GBM, DIP features",
+                "M2 CNN embeddings + LR", "M3 fusion GBM (DIP + CNN)"]
+
+
+def decision_figures(results: dict, curves: dict, importances, true_strict: list[str], out: Path) -> None:
+    """Recall-vs-false-reject curves, C1 per-defect F1, method summary, M1 importances, verdict confusion."""
+    from shelfready.decide.verdict import CODES, NAMES, VERDICTS
+
+    apply_style()
+    out.mkdir(parents=True, exist_ok=True)
+    methods = [m for m in MAIN_METHODS if m in results]
+
+    # 1. defect recall vs false-reject rate (val), chosen operating point marked
+    fig, ax = plt.subplots(figsize=(6.4, 4.2))
+    for i, m in enumerate(methods):
+        c = curves[m].sort_values("false_reject_rate")
+        ax.plot(c["false_reject_rate"], c["defect_recall"], color=SERIES[i], label=m, linewidth=2)
+        ch = c[c["chosen"]].iloc[0]
+        ax.plot(ch["false_reject_rate"], ch["defect_recall"], "o", color=SERIES[i], markersize=8,
+                markeredgecolor="#fcfcfb", markeredgewidth=2)
+    budget = 0.05
+    ax.axvline(budget, color=INK2, linewidth=1, linestyle="--")
+    ax.annotate("false-reject budget", (budget, 0.02), xytext=(4, 0), textcoords="offset points", fontsize=8, color=INK2)
+    ax.set_xlim(0, 0.5)
+    ax.set_ylim(0, 1.01)
+    ax.set_xlabel("false-reject rate (clean images flagged)")
+    ax.set_ylabel("defect recall (defective images flagged)")
+    ax.set_title("Operating curves on validation (● = chosen point)")
+    ax.legend(loc="lower right", fontsize=8)
+    fig.tight_layout()
+    fig.savefig(out / "decision_curves.png", dpi=130)
+    plt.close(fig)
+
+    # 2. C1: per-defect F1, B0 vs B1 (test)
+    b0, b1 = results.get("B0 rules, global"), results.get("B1 rules, product-aware")
+    if b0 and b1:
+        fig, ax = plt.subplots(figsize=(6.4, 4.4))
+        y = np.arange(len(CODES))
+        for i, (r, lab) in enumerate(((b0, "B0 global"), (b1, "B1 product-aware"))):
+            ax.barh(y + (i - 0.5) * 0.38, [r["per_defect"][c]["f1"] for c in CODES], 0.34, color=SERIES[i], label=lab)
+        ax.set_yticks(y, [f"{c} {NAMES[c]}" for c in CODES])
+        ax.invert_yaxis()
+        ax.set_xlim(0, 1)
+        ax.set_xlabel("F1 on test")
+        ax.set_title("C1: global vs product-aware measurement (rules)")
+        ax.legend(loc="lower right")
+        fig.tight_layout()
+        fig.savefig(out / "decision_c1_per_defect.png", dpi=130)
+        plt.close(fig)
+
+    # 3. method summary (test): three small panels on a shared 0..1 scale
+    fig, axes = plt.subplots(1, 3, figsize=(11, 3.2), sharey=True)
+    y = np.arange(len(methods))
+    for ax, key, title in zip(axes, ("macro_f1", "defect_recall", "false_reject_rate"),
+                              ("macro-F1 ↑", "defect recall ↑", "false-reject rate ↓")):
+        vals = [results[m][key] for m in methods]
+        ax.barh(y, vals, 0.6, color=SERIES[0])
+        for yi, v in zip(y, vals):
+            ax.annotate(f"{v:.2f}", (v, yi), xytext=(3, 0), textcoords="offset points", va="center", fontsize=8,
+                        color=INK2)
+        ax.set_title(title)
+        ax.set_xlim(0, 1.1)
+    axes[0].set_yticks(y, methods)
+    axes[0].invert_yaxis()
+    fig.suptitle("C3: decision methods on the synthetic test split", fontsize=10)
+    fig.tight_layout()
+    fig.savefig(out / "decision_methods.png", dpi=130)
+    plt.close(fig)
+
+    # 4. M1 feature importances
+    if importances is not None and importances.sum() > 0:
+        top = importances.head(20)[::-1]
+        fig, ax = plt.subplots(figsize=(6.4, 5))
+        ax.barh(range(len(top)), top.to_numpy() / importances.sum(), 0.6, color=SERIES[0])
+        ax.set_yticks(range(len(top)), top.index, fontsize=8)
+        ax.set_xlabel("share of total split gain (all 10 defect models)")
+        ax.set_title("M1: which DIP measurements the model relies on")
+        fig.tight_layout()
+        fig.savefig(out / "decision_m1_importance.png", dpi=130)
+        plt.close(fig)
+
+    # 5. verdict confusion matrix (strict profile) for M1
+    m1 = results.get("M1 GBM, DIP features")
+    if m1:
+        conf = pd.DataFrame(m1["verdicts"]["strict_white_bg"]["confusion_true_rows_pred_cols"]).T.reindex(
+            index=VERDICTS, columns=VERDICTS).fillna(0)
+        fig, ax = plt.subplots(figsize=(4.4, 3.8))
+        ax.imshow(conf.to_numpy(), cmap="Blues")
+        for i in range(3):
+            for j in range(3):
+                v = int(conf.iat[i, j])
+                ax.text(j, i, str(v), ha="center", va="center", fontsize=10,
+                        color="#fcfcfb" if v > conf.to_numpy().max() * 0.6 else INK)
+        ax.set_xticks(range(3), VERDICTS)
+        ax.set_yticks(range(3), VERDICTS)
+        ax.set_xlabel("predicted verdict")
+        ax.set_ylabel("true verdict")
+        ax.set_title("M1 verdicts, strict_white_bg (test)")
+        ax.grid(False)
+        fig.tight_layout()
+        fig.savefig(out / "decision_verdict_confusion.png", dpi=130)
+        plt.close(fig)
 
 
 def segmentation_figures(df: pd.DataFrame, ab_table: pd.DataFrame, items: list[dict], seg: dict,

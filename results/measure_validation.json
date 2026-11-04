@@ -1,0 +1,240 @@
+{
+  "meta": {
+    "generated_utc": "2026-11-04T21:01:21+00:00",
+    "seed": 42,
+    "versions": {
+      "python": "3.12.16",
+      "platform": "Windows-11-10.0.26300-SP0",
+      "numpy": "2.5.4",
+      "opencv-python": "5.0.0.93",
+      "scikit-image": "0.26.0",
+      "scipy": "1.18.1",
+      "pandas": "3.1.1",
+      "scikit-learn": "1.9.1",
+      "lightgbm": "4.7.0",
+      "torch": "2.15.0+cpu",
+      "torchvision": "0.29.2+cpu",
+      "matplotlib": "3.11.2",
+      "pyyaml": "6.0.3"
+    }
+  },
+  "protocol": "train+val synthetic images that are clean or carry only the checked defect; Spearman \u03c1 vs severity (0..3; exposure signed), AUC defective-vs-clean (direction-free).",
+  "n_images_featurised": 2503,
+  "n_features": 75,
+  "ms_per_image_parallel_workers": {
+    "ms_segment": 831.3872604455544,
+    "ms_measure": 763.0713505397785
+  },
+  "checks": {
+    "sharpness: Laplacian variance": {
+      "n": 667,
+      "n_defective": 106,
+      "global": {
+        "feature": "sharp_lapvar_global",
+        "spearman": -0.5967374281750034,
+        "auc": 0.968940234755995
+      },
+      "product_aware": {
+        "feature": "sharp_lapvar_edge",
+        "spearman": -0.6000134816830006,
+        "auc": 0.9707395822823126
+      }
+    },
+    "sharpness: Tenengrad": {
+      "n": 667,
+      "n_defective": 106,
+      "global": {
+        "feature": "sharp_tenengrad_global",
+        "spearman": -0.5034195974963024,
+        "auc": 0.8917196381125349
+      },
+      "product_aware": {
+        "feature": "sharp_tenengrad_edge",
+        "spearman": -0.4468762513920316,
+        "auc": 0.8447179901119968
+      }
+    },
+    "sharpness: FFT high-frequency ratio": {
+      "n": 667,
+      "n_defective": 106,
+      "global": {
+        "feature": "sharp_fft_global",
+        "spearman": -0.5335205086185822,
+        "auc": 0.9158678908956378
+      },
+      "product_aware": {
+        "feature": "sharp_fft_product",
+        "spearman": -0.48231396616358546,
+        "auc": 0.8784683684794673
+      }
+    },
+    "noise \u03c3 (Immerk\u00e6r)": {
+      "n": 660,
+      "n_defective": 99,
+      "global": {
+        "feature": "noise_sigma_global",
+        "spearman": 0.6171929278744133,
+        "auc": 0.9969570932137778
+      },
+      "product_aware": {
+        "feature": "noise_sigma_bg",
+        "spearman": 0.6205653829385321,
+        "auc": 1.0
+      }
+    },
+    "exposure: mean L*": {
+      "n": 660,
+      "n_defective": 99,
+      "global": {
+        "feature": "exp_meanL_global",
+        "spearman": 0.23690093103491788,
+        "auc": 0.5629917715479212
+      },
+      "product_aware": {
+        "feature": "exp_meanL_product",
+        "spearman": 0.23780172052984688,
+        "auc": 0.54212355281874
+      }
+    },
+    "contrast: RMS of L*": {
+      "n": 659,
+      "n_defective": 98,
+      "global": {
+        "feature": "con_rms_global",
+        "spearman": -0.1333113028112627,
+        "auc": 0.606897304376296
+      },
+      "product_aware": {
+        "feature": "con_rms_product",
+        "spearman": -0.46598096723668525,
+        "auc": 0.8719487795118047
+      }
+    },
+    "colour cast: chroma": {
+      "n": 670,
+      "n_defective": 109,
+      "global": {
+        "feature": "cast_chroma_global",
+        "spearman": 0.5406242648339795,
+        "auc": 0.9154687729971055
+      },
+      "product_aware": {
+        "feature": "cast_chroma_bg",
+        "spearman": 0.6979832436723457,
+        "auc": 0.9969746030188555
+      }
+    },
+    "background: white fraction": {
+      "n": 642,
+      "n_defective": 81,
+      "global": {
+        "feature": "bg_white_frac_global",
+        "spearman": -0.572066792716741,
+        "auc": 0.9979533901102529
+      },
+      "product_aware": {
+        "feature": "bg_white_frac_bg",
+        "spearman": -0.7294415729736956,
+        "auc": 1.0
+      }
+    },
+    "framing: fill ratio": {
+      "n": 678,
+      "n_defective": 117,
+      "global": {
+        "feature": "frame_fill_global",
+        "spearman": -0.6577752362369564,
+        "auc": 1.0
+      },
+      "product_aware": {
+        "feature": "frame_fill_product",
+        "spearman": -0.6517951443933547,
+        "auc": 0.9953532306473483
+      }
+    },
+    "resolution: longest side": {
+      "n": 656,
+      "n_defective": 95,
+      "global": {
+        "feature": "res_longest",
+        "spearman": -1.0,
+        "auc": 1.0
+      },
+      "product_aware": {
+        "feature": "res_longest",
+        "spearman": -1.0,
+        "auc": 1.0
+      }
+    },
+    "exposure: 95th percentile L*": {
+      "n": 660,
+      "n_defective": 99,
+      "global": {
+        "feature": "exp_p95_global",
+        "spearman": NaN,
+        "auc": 0.5
+      },
+      "product_aware": {
+        "feature": "exp_p95_product",
+        "spearman": 0.15789465828527435,
+        "auc": 0.5849223068474405
+      }
+    },
+    "exposure: clipped highlights": {
+      "n": 660,
+      "n_defective": 99,
+      "global": {
+        "feature": "exp_clip_high_global",
+        "spearman": 0.10744879867490924,
+        "auc": 0.5201299987396244
+      },
+      "product_aware": {
+        "feature": "exp_clip_high_product",
+        "spearman": 0.0886683584439891,
+        "auc": 0.5639190478762671
+      }
+    },
+    "text: candidate area": {
+      "n": 665,
+      "n_defective": 104,
+      "global": {
+        "feature": "text_area_global",
+        "spearman": 0.0746357235922606,
+        "auc": 0.5540758261346497
+      },
+      "product_aware": {
+        "feature": "text_area_bg",
+        "spearman": 0.14501673660234252,
+        "auc": 0.5774458384752502
+      }
+    },
+    "text: stroke density": {
+      "n": 665,
+      "n_defective": 104,
+      "global": {
+        "feature": "text_stroke_global",
+        "spearman": 0.06274394043858218,
+        "auc": 0.5504764843000137
+      },
+      "product_aware": {
+        "feature": "text_stroke_bg",
+        "spearman": 0.25976113547365814,
+        "auc": 0.6085801453448512
+      }
+    },
+    "border: band width": {
+      "n": 672,
+      "n_defective": 111,
+      "global": {
+        "feature": "border_width_mean",
+        "spearman": 0.9999999999999999,
+        "auc": 1.0
+      },
+      "product_aware": {
+        "feature": "border_width_mean",
+        "spearman": 0.9999999999999999,
+        "auc": 1.0
+      }
+    }
+  }
+}
