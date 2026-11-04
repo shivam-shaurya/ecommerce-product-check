@@ -109,7 +109,72 @@ Diagram source: `docs/figures/pipeline.mmd` (exported to PNG in Phase 8).
 ### 4.8 Real-holdout labelling — `scripts/label_holdout.py`
 - *What it does:* shows each finegrain photo and asks you to type its defects, such as `D06:3 D07:1`, or press Enter for clean. It saves after every image to `data/manifests/real_holdout.csv`, so you can stop and resume at any time.
 
-_Modules added in later phases: segment (2), measure + evidence (3), decide (4), fix (5), report + app (6)._
+### 4.9 Segmentation — `src/shelfready/segment/` (comparison C2)
+**Why segment at all?** Every later check needs to know which pixels are *product* and which are *background*. Sharpness is measured on the product, whiteness on the background, and framing on the product's bounding box. Segmentation is the first step of the USP "product-aware measurement".
+
+**S1 classical — `classical.py: segment_classical()`**
+- *What it does:* turns "how different is each pixel from the background colour?" into a clean product mask. Picture: `reports/figures/seg_steps.png`.
+- *DIP concepts, step by step:*
+  1. **Background reference colour:** the median Lab colour of a thin strip around the image border. The median ignores the few product pixels that may touch the border.
+  2. **ΔE map:** the colour distance of every pixel from that reference. Bright = clearly not background.
+  3. **Thresholding:** either Otsu's method (it picks the cut-off that best separates the ΔE histogram into two groups) or a fixed ΔE value. The ablation decides which.
+  4. **Opening, then closing:** opening removes isolated specks; closing bridges small gaps in the outline. The *structuring element* (SE) is the small shape these operations slide over the image. Its shape and size are ablated.
+  5. **Connected components:** keep the big blobs, drop the crumbs.
+  6. **Hole filling:** white parts inside the product (a white label) belong to it.
+  7. **Optional Canny edges:** the outline of a light product on white is often its only clear signal, so closed edges are added to the mask before hole filling.
+- *Change from the brief:* the brief measured ΔE from *pure white*. S1 measures it from the *estimated background colour*. On a white background the two are identical. On a plain coloured or dark background only the second works, and "ΔE from white" is kept as the comparison row `S1_white`.
+- *Teach-back (30 s):* "I estimate the background colour from the border, measure how far each pixel is from it in Lab, and threshold that distance. Opening removes specks and closing joins gaps. I keep the big connected pieces and fill holes. It's fast and fully explainable, but it assumes the background is roughly one colour, so stripes and clutter break it."
+
+**S2 GrabCut — `grabcut.py: segment_grabcut()`**
+- *What it does:* starts from a rectangle around S1's mask. It learns one colour model for "inside" and one for "outside", and finds the cheapest boundary between them.
+- *DIP concepts:* a **Gaussian mixture model (GMM)**, which describes a set of colours as a mix of a few bell curves, and a **graph cut**: pixels are nodes, and cutting between similar neighbours is expensive, so the cut follows edges.
+- *Why:* a classical but *adaptive* method. It can cope with backgrounds that aren't one colour. It runs at 512 px for speed, and the mask is scaled back up.
+- *Teach-back:* "GrabCut learns colour models of the product and the background from a rectangle, then finds the boundary that separates them most cheaply. It's slower, and it fails on thin objects, because everything inside the rectangle is assumed to probably be product."
+
+**S3 U²-Net — `learned.py: segment_learned()`**
+- *What it does:* a pretrained deep network (U²-Net, a salient-object detector) predicts how likely each pixel is to be "the main object". We run it ourselves with `onnxruntime`, and every step is visible:
+  1. resize to 320×320;
+  2. normalise with ImageNet mean and std;
+  3. run the network;
+  4. min-max normalise the output;
+  5. resize back to the image size;
+  6. threshold at 0.5;
+  7. the same component and hole clean-up as S1.
+- *Models:* `u2netp` (4.4 MB, the default S3) and `u2net` (168 MB, `S3_full`). Licence: Apache-2.0 (original U²-Net). The ONNX files are exported by the rembg project.
+- *Why not `rembg.remove()`?* The course guidelines say not to hide the project behind a single pretrained API call. Also, rembg's dependencies (pymatting, numba) are heavy and lag new numpy versions.
+- *Teach-back:* "S3 is the AI/CV link: a CNN trained to find the main object in a photo. I do the pre- and post-processing myself, so I can show each step, and I compare it fairly with the classical methods on the same images."
+
+**Mask confidence — `confidence.py: mask_confidence()`**
+- *What it does:* scores from 0 to 1 how trustworthy a mask is. It combines how much independent segmenters agree (mean IoU), whether the mask runs off the frame, whether it's broken into many blobs, and whether it's empty or covers the whole image.
+- *Why:* in Phase 5, background whitening is only allowed when the mask is confident. A cluttered photo gets a low score, so it's rejected with a reason instead of being "fixed" badly. `reports/figures/seg_confidence.png` checks whether the score really tracks the true IoU.
+
+**Metrics:** **IoU** (Intersection over Union) = overlap ÷ union of predicted and true masks. **Dice** = 2·overlap ÷ (size A + size B). Both are 1 for a perfect mask. Dice is always at least as large as IoU.
+
+**Evaluation protocol (C2):**
+- Choices for S1 are tuned on **val**, one factor at a time: SE shape and size, threshold rule, background reference, Canny on/off. Results are reported once on **test**.
+- The test sets:
+  - **composites:** every test product pasted onto 6 background styles; the true mask is known exactly.
+  - **clean:** white-background variants. *Circular for S1*, because the GT came from the same idea; treat it as an upper bound.
+  - **degraded:** other defects (noise, blur, border, text…) on white backgrounds.
+  - **finegrain:** 103 real photos with human-drawn masks.
+- Speed is measured separately, one image at a time (sequentially), so the numbers aren't distorted by parallel processes.
+
+**Hybrid segmenter H — `scripts/select_segmenter.py` (used by the inspection pipeline)**
+- *Rule:* run S1 and S3. If their masks agree (IoU(S1, S3) ≥ τ), use S1's sharper outline; otherwise trust S3.
+- *How τ was chosen:* on **val** only, by sweeping τ from 0.5 to 1.0. The hybrid is then scored once on test, using the masks cached by the evaluation run. The chosen τ is in `results/segmenter_choice.json`.
+- *Why:* each method is good where the other is weak. Agreement between two *independent* methods is also a confidence signal for free.
+
+**What C2 showed** (numbers: Results snapshot → `results/segmentation.json`; pictures: `reports/figures/seg_*.png`)
+1. **No single method wins everywhere.** S1 is the most precise and the fastest on plain backgrounds (white, off-white, solid colour). It collapses on textured backgrounds (gradient, smooth noise, stripes, clutter), because "distance from one background colour" stops being meaningful. U²-Net-p is the best all-rounder.
+2. **The brief's original "ΔE from white" is clearly worse than "ΔE from the border colour"**, on the val ablation and on test (row `S1_white`). It is acceptable only on near-white backgrounds.
+3. **Ablation (val):** Canny edge refinement gave the biggest gain. A fixed threshold of ΔE 5 beat Otsu, because Otsu often splits *inside* the product rather than between product and background. A larger closing SE helped slightly, and ellipse vs rectangle made little difference. See `seg_ablation_se.png`.
+4. **The full U²-Net is not better than the small U²-Net-p**, and it is about 4× slower. So the small one is S3.
+5. **GrabCut** is robust to texture but slow. It fails on thin objects such as necklaces, because it assumes "inside the rectangle = probably product" (see `seg_comparison.png`).
+6. **A coloured border (D10) breaks S1 and S2:** the border colour becomes the "background reference". S3 is unaffected. The hybrid falls back to S3 because the two methods disagree. In the inspection pipeline the border is detected and cropped *before* segmenting (fix order, Phase 5).
+7. **On real photos (finegrain) every method drops a lot**, mostly on cluttered user photos. Real packshots on white are segmented well. This is the synthetic-vs-real gap, to be discussed in Phase 7.
+8. **Confidence works:** S1's confidence score separates good from bad masks very well (high AUC). In Phase 5 this decides when background whitening is safe.
+
+_Modules added in later phases: measure + evidence (3), decide (4), fix (5), report + app (6)._
 
 ## 5. Data
 Full details are in `docs/DATASET.md`, the dataset card. Its counts are generated from `results/dataset_stats.json`.
@@ -123,34 +188,61 @@ Full details are in `docs/DATASET.md`, the dataset card. Its counts are generate
 <!-- RESULTS_SNAPSHOT_START -->
 **`results/dataset_stats.json`** (generated 2026-11-04T19:52:01+00:00)
 
+Clean sources kept: 400 of 900 candidates (262 product types). Split train/val/test: sources 280/60/60, synthetic images 1680/360/360. Full tables: `docs/DATASET.md` §7.
+
+**`results/segmentation.json`** (generated 2026-11-04T20:27:55+00:00)
+
+S1 configuration selected on val: `{'se_shape': 'ellipse', 'close_kernel': 11, 'threshold': 5.0, 'reference': 'border', 'canny_refine': True}`
+
+Mean IoU on **test** (Dice in brackets); ms = sequential ms/image at 1024 px:
+
+| method | composites (n=360) | clean (n=104) | degraded (n=222) | finegrain (n=103) | ms/image |
+|---|---|---|---|---|---|
+| S1 | 0.623 (0.720) | 0.991 (0.995) | 0.825 (0.868) | 0.338 (0.416) | 80 |
+| S1_white | 0.367 (0.508) | 0.991 (0.995) | 0.744 (0.802) | 0.296 (0.372) | 71 |
+| S2 | 0.877 (0.920) | 0.937 (0.960) | 0.830 (0.876) | 0.435 (0.529) | 1745 |
+| S3 | 0.911 (0.941) | 0.918 (0.945) | 0.899 (0.931) | 0.590 (0.674) | 150 |
+| S3_full | 0.919 (0.947) | 0.914 (0.943) | 0.891 (0.924) | 0.585 (0.664) | 627 |
+| **H hybrid** (τ=0.7 on val) | 0.910 (0.940) | 0.942 (0.958) | 0.909 (0.937) | 0.579 (0.667) | ≈ S1 + S3 |
+
+Hybrid uses S1 on: composites 39%, clean 91%, degraded 74%, finegrain 27% of images (otherwise S3).
+
+_'clean' is circular for S1 (GT masks were made by the same idea) — an upper bound only; 'degraded' is partly so (same GT, degraded pixels)._
+
+Composite IoU by background style:
+
+| style | S1 | S1_white | S2 | S3 | S3_full |
+|---|---|---|---|---|---|
+| clutter | 0.502 | 0.338 | 0.638 | 0.821 | 0.841 |
+| gradient | 0.534 | 0.328 | 0.903 | 0.935 | 0.946 |
+| off_white | 0.944 | 0.551 | 0.952 | 0.913 | 0.911 |
+| smooth_noise | 0.332 | 0.328 | 0.855 | 0.932 | 0.939 |
+| solid | 0.984 | 0.328 | 0.944 | 0.944 | 0.949 |
+| stripes | 0.440 | 0.328 | 0.970 | 0.922 | 0.930 |
+
+Mask confidence vs true IoU:
+
+| mask | Spearman ρ | AUC (flag IoU<0.8) | share IoU<0.8 |
+|---|---|---|---|
+| S1 | 0.867 | 0.988 | 0.458 |
+| S3 | 0.632 | 0.885 | 0.200 |
+
+**`results/segmenter_choice.json`** (generated 2026-11-04T20:32:35+00:00)
+
 | key | value |
 |---|---|
-| curation.candidates_checked | 900 |
-| curation.kept | 400 |
-| curation.outcome_counts.kept | 400 |
-| curation.outcome_counts.border_not_white | 266 |
-| curation.outcome_counts.over_target | 129 |
-| curation.outcome_counts.no_dominant_product | 85 |
-| curation.outcome_counts.too_many_components | 39 |
-| curation.outcome_counts.touches_edge | 19 |
-| curation.outcome_counts.mask_too_small | 2 |
-| curation.kept_product_types | 262 |
-| curation.kept_light_products_meanL_gt_75 | 139 |
-| sources_per_split.train | 280 |
-| sources_per_split.val | 60 |
-| sources_per_split.test | 60 |
-| synthetic_images_per_split.train | 1680 |
-| synthetic_images_per_split.val | 360 |
-| synthetic_images_per_split.test | 360 |
-| clean_variants_per_split.train | 472 |
-| clean_variants_per_split.val | 89 |
-| clean_variants_per_split.test | 104 |
-| n_defects_distribution.0 | 665 |
-| n_defects_distribution.1 | 1182 |
-| n_defects_distribution.2 | 553 |
-| cutoff_variants | 51 |
-| finegrain.masks | 120 |
-| … | 1 more values in the file |
+| segmenter | hybrid |
+| tau | 0.7000 |
+| s1_config.reference | border |
+| s1_config.border_fraction | 0.0200 |
+| s1_config.threshold | 5.0000 |
+| s1_config.min_threshold | 4.0000 |
+| s1_config.open_kernel | 3 |
+| s1_config.close_kernel | 11 |
+| s1_config.se_shape | ellipse |
+| s1_config.keep_component_ratio | 0.0500 |
+| s1_config.min_area_fraction | 0.0020 |
+| s1_config.canny_refine | True |
 <!-- RESULTS_SNAPSHOT_END -->
 
 ## 7. Decisions log
@@ -168,13 +260,18 @@ Full details are in `docs/DATASET.md`, the dataset card. Its counts are generate
 | 2026-11-05 | LOW_CONTRAST applied to the product only; COLOR_CAST applied to the whole image | Squeezing the background would also make it grey (a second, unlabelled defect). A colour cast really does tint the whole photo, including the background |
 | 2026-11-05 | Pairs never combined: BLUR+LOW_RES, EXPOSURE+LOW_CONTRAST, COLOR_CAST+NON_WHITE_BG | The correct label would be ambiguous |
 | 2026-11-05 | Variant seeds come from the source ID | A source's variants are identical in the full and `--quick` builds, so the image cache stays valid |
+| 2026-11-05 | S1 measures ΔE from the border-estimated background colour, not from pure white | Identical on white; works on plain coloured backgrounds. Kept "from white" as an ablation row, and it loses on val and test |
+| 2026-11-05 | U²-Net run directly with onnxruntime (u2netp 4.4 MB; u2net 168 MB for comparison), not `rembg` | The guidelines say not to hide behind a single pretrained API call; this shows every pre- and post-processing step. Also avoids rembg's heavy pymatting/numba dependencies |
+| 2026-11-05 | Segmentation benchmark uses dedicated composites (every val/test source × 6 background styles) | The natural D06 images were too few for per-style numbers (34 in test). Composites have an exact GT |
+| 2026-11-05 | Accuracy evaluated in parallel; speed timed separately, one image at a time | Sequential evaluation of all methods would take more than 30 min; timing in parallel would be distorted by contention |
+| 2026-11-05 | Inspection segmenter = hybrid (S1 if IoU(S1, S3) ≥ τ else S3), τ chosen on val | Better than S3 alone on clean and degraded images, equal on composites, slightly lower on real photos. Its agreement value doubles as a confidence signal |
 | 2026-11-05 | D11 JPEG not generated | It's a COULD item; dropped because of the deadline |
 | 2026-11-05 | Torch pinned in its own file, `requirements-torch-cpu.txt`, installed first | With one file and two indexes, `uv` took `tqdm` from the PyTorch index (wrong version) and a fresh install failed. Separate files keep each index for its own packages |
 
 ## 8. Current status & phase checklist
 - [x] **Phase 0 — Setup:** scaffold, venv, pinned requirements, config loader, CLI, guide skeleton, tests, first commit
 - [x] **Phase 1 — Data:** ABO download + curation, GT masks, clean references, synthetic generator (D01–D10), group split, finegrain holdout, dataset card, contact sheets, generator tests
-- [ ] Phase 2 — Segmentation
+- [x] **Phase 2 — Segmentation:** S1 classical, S2 GrabCut, S3 U²-Net (small + full), confidence score, val ablation (SE shape/size, threshold, reference, Canny), test evaluation on 4 sets, hybrid segmenter, figures
 - [ ] Phase 3 — Measurements + evidence maps
 - [ ] Phase 4 — Decision layer
 - [ ] Phase 5 — Auto-fix + re-verify
@@ -203,7 +300,23 @@ Full details are in `docs/DATASET.md`, the dataset card. Its counts are generate
 12. **Q: Why are some defect pairs never combined?** A: Because the correct label would be ambiguous. For example, a colour cast and a tinted background both make the background coloured, and blur and low resolution both remove detail.
 13. **Q: Why opening before closing in the mask?** A: Opening first removes isolated noise specks. If closing came first, it could merge specks into the product. Closing then repairs small gaps in the product outline.
 
+14. **Q: What do IoU and Dice measure?** A: Both measure the overlap between the predicted and the true mask. IoU = overlap ÷ union. Dice = 2·overlap ÷ (total size of both masks). 1 is perfect. Dice is always at least IoU, and it's more forgiving of small errors.
+15. **Q: What is a structuring element and why does its size matter?** A: It's the small shape that erosion and dilation slide over the mask. Closing removes gaps narrower than the SE. Too small leaves gaps; too large merges the product with nearby clutter and rounds off thin parts. The ablation measured this on val.
+16. **Q: Why did a fixed threshold beat Otsu?** A: Otsu picks the threshold that best splits the ΔE histogram into two groups. On a product with dark and light parts the biggest split is often *inside* the product, so the light parts get labelled background. A small fixed ΔE (just above "visibly different from the background") keeps them.
+17. **Q: How does GrabCut work?** A: It learns two colour models (Gaussian mixtures), one for the inside of a rectangle and one for the outside. It then finds the cheapest cut through a graph of pixels, where cutting between similar neighbours is expensive. It repeats this a few times.
+18. **Q: Why combine S1 and U²-Net instead of using only the neural network?** A: The classical method is more precise and faster on plain backgrounds, which is most marketplace images. The network is more robust on textured backgrounds. When two independent methods agree, the result is very likely right; when they disagree, we fall back to the robust one and know to be careful.
+19. **Q: Isn't U²-Net a black box?** A: The network is, but its use isn't. Resizing, normalisation, thresholding and clean-up are our own visible code, and it's compared fairly against the classical methods on the same images and metrics.
+
 ## 10. Change log
+### 2026-11-05 — Phase 2: segmentation (C2)
+- **What changed:**
+  - Added `src/shelfready/segment/` (`classical`, `grabcut`, `learned`, `postprocess`, `confidence`) and `src/shelfready/report/` (`style`, `figures`).
+  - Added the scripts `eval_segmentation.py` and `select_segmenter.py`, plus `tests/test_segmentation.py`.
+  - Added the `segmentation` block to `configs/default.yaml` and pinned `onnxruntime` in `requirements.txt`.
+  - The snapshot script now renders readable tables.
+- **Why:** Phase 2 of PROJECT_BRIEF.md.
+- **How to verify:** `pytest -q`. Then `python scripts/eval_segmentation.py --workers 6` (about 15 min) followed by `PYTHONPATH=scripts python scripts/select_segmenter.py`. That reproduces `results/segmentation.json` and `reports/figures/seg_*.png`.
+
 ### 2026-11-05 — Phase 1: dataset
 - **What changed:**
   - Added `src/shelfready/data/` (`fetch_abo`, `fetch_finegrain`, `curate`, `gt_masks`, `synth_defects`, `split`, `stats`) and `src/shelfready/colorspace.py`.

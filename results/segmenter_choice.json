@@ -1,0 +1,35 @@
+{
+  "meta": {
+    "generated_utc": "2026-11-04T20:32:35+00:00",
+    "seed": 42,
+    "versions": {
+      "python": "3.12.16",
+      "platform": "Windows-11-10.0.26300-SP0",
+      "numpy": "2.5.4",
+      "opencv-python": "5.0.0.93",
+      "scikit-image": "0.26.0",
+      "scipy": "1.18.1",
+      "pandas": "3.1.1",
+      "scikit-learn": "1.9.1",
+      "lightgbm": "4.7.0",
+      "torch": "2.15.0+cpu",
+      "torchvision": "0.29.2+cpu",
+      "matplotlib": "3.11.2",
+      "pyyaml": "6.0.3"
+    }
+  },
+  "segmenter": "hybrid",
+  "tau": 0.7,
+  "s1_config": {
+    "reference": "border",
+    "border_fraction": 0.02,
+    "threshold": 5.0,
+    "min_threshold": 4.0,
+    "open_kernel": 3,
+    "close_kernel": 11,
+    "se_shape": "ellipse",
+    "keep_component_ratio": 0.05,
+    "min_area_fraction": 0.002,
+    "canny_refine": true
+  }
+}

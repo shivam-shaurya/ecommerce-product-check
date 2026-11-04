@@ -62,4 +62,38 @@ clean_reference:
   fill_ratio: 0.90                # product's longest side / canvas side: compliant with all profiles
   feather_sigma: 1.0              # Gaussian feathering of the mask edge when compositing onto pure white
 
+segmentation:
+  s1:                             # classical: colour distance → threshold → morphology → components → holes
+    reference: border             # 'border' = median colour of the border strip; 'white' = pure white (ablation)
+    border_fraction: 0.02
+    threshold: otsu               # 'otsu' or a fixed ΔE value (ablation)
+    min_threshold: 4.0            # Otsu result is never allowed below this ΔE (avoids splitting pure noise)
+    open_kernel: 3
+    close_kernel: 9
+    se_shape: ellipse             # 'ellipse' or 'rect' (ablation)
+    keep_component_ratio: 0.05
+    min_area_fraction: 0.002
+    canny_refine: false           # add closed Canny edges (helps white-on-white; ablation)
+  s2:                             # GrabCut, initialised from S1's bounding box
+    iterations: 5
+    work_side: 512
+    rect_margin: 0.05
+  s3:                             # U²-Net via onnxruntime (Apache-2.0 weights, ONNX export by the rembg project)
+    model: data/models/u2netp.onnx
+    input_size: 320
+    threshold: 0.5
+  s3_full:
+    model: data/models/u2net.onnx
+    input_size: 320
+    threshold: 0.5
+  models:
+    u2netp: {url: "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx", sha256_prefix: 309C8469258DDA74}
+    u2net:  {url: "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2net.onnx",  sha256_prefix: 8D10D2F3BB75AE3B}
+  ablation:
+    se_shapes: [ellipse, rect]
+    se_sizes: [3, 5, 7, 9, 11]
+    thresholds: [otsu, 5.0, 10.0, 20.0]
+    references: [border, white]
+    canny: [false, true]
+
 default_profile: strict_white_bg

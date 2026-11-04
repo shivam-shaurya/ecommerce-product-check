@@ -35,6 +35,51 @@ def _fmt(v: object) -> str:
     return f"{v:.4f}" if isinstance(v, float) else str(v)
 
 
+def _render_dataset_stats(d: dict) -> list[str]:
+    s = d["sources_per_split"]
+    im = d["synthetic_images_per_split"]
+    cur = d["curation"]
+    return [f"Clean sources kept: {cur['kept']} of {cur['candidates_checked']} candidates "
+            f"({cur['kept_product_types']} product types). Split train/val/test: sources "
+            f"{s['train']}/{s['val']}/{s['test']}, synthetic images {im['train']}/{im['val']}/{im['test']}. "
+            "Full tables: `docs/DATASET.md` §7."]
+
+
+def _render_segmentation(d: dict) -> list[str]:
+    methods = ["S1", "S1_white", "S2", "S3", "S3_full"]
+    sets = [s for s in ("composites", "clean", "degraded", "finegrain") if s in d["test"]]
+    lines = [f"S1 configuration selected on val: `{d['s1_selected']}`", "",
+             "Mean IoU on **test** (Dice in brackets); ms = sequential ms/image at 1024 px:", "",
+             "| method | " + " | ".join(f"{s} (n={d['test'][s]['S1']['n']})" for s in sets) + " | ms/image |",
+             "|---|" + "---|" * (len(sets) + 1)]
+    for m in methods:
+        cells = [f"{d['test'][s][m]['iou_mean']:.3f} ({d['test'][s][m]['dice_mean']:.3f})" for s in sets]
+        lines.append(f"| {m} | " + " | ".join(cells) + f" | {d['ms_per_image_sequential'][m]['mean']:.0f} |")
+    if "hybrid" in d:
+        hy = d["hybrid"]
+        cells = [f"{hy['test'][s]['iou_mean']:.3f} ({hy['test'][s]['dice_mean']:.3f})" for s in sets]
+        lines.append(f"| **H hybrid** (τ={hy['tau_selected_on_val']} on val) | " + " | ".join(cells)
+                     + f" | ≈ S1 + S3 |")
+        lines.append("")
+        lines.append("Hybrid uses S1 on: " + ", ".join(f"{s} {hy['test'][s]['share_S1_used']:.0%}" for s in sets)
+                     + " of images (otherwise S3).")
+    lines += ["", "_'clean' is circular for S1 (GT masks were made by the same idea) — an upper bound only; "
+                  "'degraded' is partly so (same GT, degraded pixels)._", "",
+              "Composite IoU by background style:", "",
+              "| style | " + " | ".join(methods) + " |", "|---|" + "---|" * len(methods)]
+    for st, row in d["composites_by_style"].items():
+        lines.append(f"| {st} | " + " | ".join(f"{row[m]:.3f}" for m in methods) + " |")
+    lines += ["", "Mask confidence vs true IoU:", "", "| mask | Spearman ρ | AUC (flag IoU<0.8) | share IoU<0.8 |",
+              "|---|---|---|---|"]
+    for m, c in d["confidence"].items():
+        auc = "n/a" if c["auc_flag_bad_mask_iou_lt_0.8"] is None else f"{c['auc_flag_bad_mask_iou_lt_0.8']:.3f}"
+        lines.append(f"| {m} | {c['spearman_conf_vs_iou']:.3f} | {auc} | {c['share_bad_masks']:.3f} |")
+    return lines
+
+
+RENDERERS = {"dataset_stats.json": _render_dataset_stats, "segmentation.json": _render_segmentation}
+
+
 def build_snapshot(results_dir: Path, max_rows_per_file: int = 25) -> str:
     """Markdown summary of every results JSON, or 'not run yet' if there are none."""
     files = sorted(results_dir.glob("*.json"))
@@ -45,6 +90,11 @@ def build_snapshot(results_dir: Path, max_rows_per_file: int = 25) -> str:
         data = json.loads(f.read_text(encoding="utf-8"))
         meta = data.get("meta", {}) if isinstance(data, dict) else {}
         when = meta.get("generated_utc", "unknown time")
+        if f.name in RENDERERS:
+            parts.append(f"**`results/{f.name}`** (generated {when})\n")
+            parts += RENDERERS[f.name](data)
+            parts.append("")
+            continue
         rows = _flatten(data)
         parts.append(f"**`results/{f.name}`** (generated {when})\n")
         parts.append("| key | value |\n|---|---|")
