@@ -11,6 +11,7 @@ Numbers on the slides must be copied from the generated Results snapshot (`docs/
 7. **Decision (C1 + C3).** → `decision_curves.png` plus the main-table row for each method. Message: B1 > B0, the GBM on DIP features beats the rules and the CNN embeddings, and fusion adds nothing.
 8. **Evidence (USP 2).** → `evidence_grid.png` and one `panel.png` from the CLI demo.
 9. **Fix + re-verify (USP 3, C4/C6).** → `restoration_c4.png` (white balance, denoise rows), `restoration_order.png`, `restoration_before_after.png`. Fix success rate from the snapshot.
+9b. **(optional) JPEG artefacts, a frequency-domain check.** → `jpeg_detectors.png` + `jpeg_example.png`. Message: DCT coefficients remember the quantisation step → estimated JPEG quality. It beats the blockiness baseline; reject, don't deblock (`jpeg_deblock.png`).
 10. **Policy-as-config (USP 4).** The same image under three profiles: live demo "Compare profiles" page (backup screenshot).
 11. **Failures and limits.** → `failure_gallery.png` (pick 3: text absorbed into the mask, exposure without a reference, cluttered real photo). Synthetic-vs-real gap.
 12. **Conclusion and next steps.** What works, what doesn't, next steps; runtime (images/minute on CPU) and reproducibility (`run_all.py`).

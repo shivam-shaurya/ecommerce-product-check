@@ -6,10 +6,12 @@ data/models/inspector.joblib (written by scripts/eval_decision.py, chosen on val
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
+import cv2
 import numpy as np
 import pandas as pd
 
@@ -18,6 +20,7 @@ from shelfready.config import PROJECT_ROOT, load_config
 from shelfready.decide.verdict import CODES, NAMES, verdict
 from shelfready.io import WorkingImage, make_working_copy
 from shelfready.measure.border import measure_border
+from shelfready.measure.jpeg import jpeg_severity, measure_jpeg
 from shelfready.measure.pipeline import measure_all
 from shelfready.segment.select import segment_for_inspection
 
@@ -43,7 +46,12 @@ RULE_INFO = {
             "Text, logos or watermarks are not allowed on the main image. Upload a clean photo."),
     "D10": ("CNT-BORDER", "border_width_mean", "detected border width (px)", "border",
             "Remove the frame or border around the photo."),
+    # D11 is a calibrated rule (results/jpeg_check.json), not part of the trained model
+    "D11": ("QLT-JPEG", "jpeg_quality_est", "estimated JPEG quality (0–100)", "jpeg",
+            "The photo is heavily JPEG-compressed. Upload the original or a higher-quality export."),
 }
+JPEG_UNITS = {"jpeg_quality_est": "estimated JPEG quality (0–100)", "jpeg_blockiness": "8×8 grid blockiness ratio (1 = none)"}
+JPEG_CODE = "D11"
 
 
 @dataclass
@@ -59,6 +67,15 @@ class Inspection:
     mask: np.ndarray
     wi: WorkingImage
     artefacts: dict = field(repr=False, default_factory=dict)
+
+
+@lru_cache(maxsize=1)
+def jpeg_rule() -> dict | None:
+    """D11 threshold, severity cut points and fix method, calibrated on val by scripts/eval_jpeg.py.
+    None (check disabled) until that script has run. SHELFREADY_JPEG_RULE overrides the path (quick runs)."""
+    import os
+    path = Path(os.environ.get("SHELFREADY_JPEG_RULE", PROJECT_ROOT / "results" / "jpeg_check.json"))
+    return json.loads(path.read_text(encoding="utf-8"))["deployed_rule"] if path.exists() else None
 
 
 @lru_cache(maxsize=1)
@@ -106,6 +123,10 @@ def inspect(rgb_original: np.ndarray, profile: dict, bundle: dict | None = None)
     mask, seg_info, _ = segment_with_border_guard(wi)
     t2 = time.perf_counter()
     feats, art = measure_all(wi, mask)
+    jf, jart = measure_jpeg(rgb_original, with_map=True)  # on the ORIGINAL: resizing smears the 8×8 grid
+    feats.update(jf)
+    art["jpeg_map"] = jart["jpeg_map"] if wi.scale == 1.0 else cv2.resize(
+        jart["jpeg_map"], wi.rgb.shape[1::-1], interpolation=cv2.INTER_AREA)
     t3 = time.perf_counter()
     row = pd.DataFrame([{**seg_info, **feats}])
     scores, sev = model_scores(bundle, row, wi.rgb)
@@ -115,15 +136,26 @@ def inspect(rgb_original: np.ndarray, profile: dict, bundle: dict | None = None)
     t = bundle["threshold"]
     flags = {c: bool(scores.at[0, c] >= t) for c in CODES}
     sevs = {c: int(sev.at[0, c]) if flags[c] else 0 for c in CODES}
+    rule = jpeg_rule()
+    sevs[JPEG_CODE] = jpeg_severity(feats, rule)
+    flags[JPEG_CODE] = sevs[JPEG_CODE] > 0
     cutoff = bool(feats["frame_edge_product"] > bundle["cutoff_edge"])
     v = verdict(sevs, profile, cutoff)
     checks = profile["checks"]
     violations = []
-    for c in CODES:
-        if not (flags[c] and checks[c]["enforce"] and sevs[c] >= checks[c]["min_sev"]):
+    scores_out = {c: float(scores.at[0, c]) for c in CODES}
+    scores_out[JPEG_CODE] = float(feats[rule["feature"]]) if rule else float("nan")
+    for c in CODES + [JPEG_CODE]:
+        if not (c in checks and flags[c] and checks[c]["enforce"] and sevs[c] >= checks[c]["min_sev"]):
             continue
         rule_id, key, unit, ev, msg = RULE_INFO[c]
-        lo, med, hi = bundle["clean_quantiles"].get(key, [np.nan] * 3)
+        if c == JPEG_CODE:
+            key, unit = rule["feature"], JPEG_UNITS[rule["feature"]]
+            lo, hi = rule["clean_range_1_99pct"]
+            score, thr = scores_out[c], rule["threshold"]
+        else:
+            lo, _, hi = bundle["clean_quantiles"].get(key, [np.nan] * 3)
+            score, thr = scores_out[c], t
         fixable = sevs[c] <= checks[c]["fix_max_sev"] and not (c == "D07" and cutoff)
         if c == "D06" and seg_info["seg_confidence"] < cfg["fix"]["min_mask_confidence"]:
             fixable = False
@@ -131,9 +163,9 @@ def inspect(rgb_original: np.ndarray, profile: dict, bundle: dict | None = None)
             "rule_id": rule_id, "defect": NAMES[c], "code": c, "severity": sevs[c],
             "measured": float(feats.get(key, np.nan)), "unit": unit,
             "clean_reference_range_1_99pct": [float(lo), float(hi)],
-            "model_score": float(scores.at[0, c]), "threshold": float(t),
+            "model_score": float(score), "threshold": float(thr),
             "evidence": ev, "fixable": bool(fixable), "seller_message": msg})
     if any(not x["fixable"] for x in violations):
         v = "REJECT"
-    return Inspection(profile.get("name", ""), v, violations, {c: float(scores.at[0, c]) for c in CODES},
+    return Inspection(profile.get("name", ""), v, violations, scores_out,
                       sevs, flags, {**seg_info, **feats}, cutoff, mask, wi, art)

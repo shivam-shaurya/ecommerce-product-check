@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_utc": "2026-11-04T21:36:30+00:00",
+    "generated_utc": "2026-11-09T10:00:25+00:00",
     "seed": 42,
     "versions": {
       "python": "3.12.16",
@@ -27,19 +27,19 @@
     "ram_gb": 16.6
   },
   "ms_per_stage_mean": {
-    "preprocess": 0.9190510003827512,
-    "segment": 309.7272749908734,
-    "measure": 647.7075570041779,
-    "decide": 70.43369200546294
+    "preprocess": 0.8582210005261004,
+    "segment": 360.76755600166507,
+    "measure": 770.6371219968423,
+    "decide": 91.25228400225751
   },
-  "ms_fix_and_reinspect_mean_when_fixed": 1214.4415874863626,
+  "ms_fix_and_reinspect_mean_when_fixed": 1410.8546749994275,
   "share_images_fixed": 0.32,
   "ms_total_per_image": {
-    "mean": 1436.5486390073784,
-    "median": 1169.2880499758758,
-    "p95": 2603.175040014321
+    "mean": 1696.3987119984813,
+    "median": 1368.4270499506965,
+    "p95": 2855.499925004551
   },
-  "images_per_minute": 41.374839522346456,
-  "peak_rss_mb": 1085.0625,
-  "rss_after_model_load_mb": 835.96484375
+  "images_per_minute": 35.036198609188176,
+  "peak_rss_mb": 1116.5234375,
+  "rss_after_model_load_mb": 837.984375
 }

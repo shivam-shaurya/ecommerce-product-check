@@ -14,6 +14,10 @@ Marketplaces require main product images to follow visual rules: a pure white ba
 3. **Inspect → Fix → Re-verify.** Fixes use classical DIP: background-referenced white balance, confidence-gated background whitening, gamma/contrast stretch, median/non-local-means denoising, unsharp masking, reframing and Lanczos upscaling. Every fixed image is inspected again and only counts as AUTO_FIXED if it passes. **Text and watermarks are flagged, never removed**, because a watermark can mean the image belongs to someone else.
 4. **Policy-as-config.** YAML profiles (`configs/profiles/`) say which defects count, from which severity, and what may be auto-fixed. The same image gets different verdicts under different profiles, and the operating point trades defect recall against false rejects (`reports/figures/decision_curves.png`).
 
+**Beyond the core checks (COULD tier):**
+- **JPEG compression artefacts (D11).** Estimates the JPEG quality from the DCT coefficients themselves: on the 8×8 grid they are still multiples of the quantisation step. It is compared with a spatial blockiness baseline. Heavy compression is rejected and never "deblocked", because the measured gain of five deblocking filters is too small to recover the lost detail.
+- **An HTTP API.**
+
 ## Quick start (Windows/macOS/Linux, CPU only, Python 3.10–3.12)
 ```bash
 python -m venv .venv            # or: uv venv --python 3.12 .venv
@@ -24,6 +28,7 @@ pytest -q
 ```
 - **Inspect images:** `python -m shelfready inspect data/samples --profile strict_white_bg --fix --out out/`. This writes `out/<image>/report.json`, `panel.png`, `evidence/*.png` and `fixed.png`, plus `out/summary.csv`.
   - The first inspection needs the trained models. A fresh clone gets them from `python scripts/run_all.py --quick` (or the full run).
+- **HTTP API:** `python -m shelfready serve`, then open http://127.0.0.1:8000/docs. `POST /inspect` (multipart `file`, query `profile`, `fix`, `include_images`) returns the same report card as the CLI.
 - **Demo app:** `streamlit run app/streamlit_app.py`. Pages: stage-by-stage inspection, profile comparison, batch processing and holdout labelling.
 - **Reproduce everything:** `python scripts/run_all.py` (full run, about 1.5–2 h on a laptop CPU, about 1.3 GB download).
 - **Quick check:** `python scripts/run_all.py --quick` (30-source subset; writes to `results/quick/`, so the committed full results are not overwritten).
@@ -63,6 +68,32 @@ _*ms = segmentation + measurement (timed inside 6 parallel workers, an upper bou
 Hybrid segmentation IoU: synthetic composites 0.910 vs real photos 0.579.
 Decision on real holdout: not run yet — holdout not labelled (scripts/label_holdout.py or the Streamlit page)
 
+**`results/jpeg_check.json`** (generated 2026-11-05T18:02:52+00:00)
+
+D11 JPEG artefacts (COULD) — val/test synthetic images re-encoded at PNG/q95/q85/q75 (acceptable) or q30/q15/q5 (severity 1/2/3); threshold on val (max F1, false flags ≤ 5%). Deployed: **dct_quality** (flag if `jpeg_quality_est` ≤ 52.50).
+
+| detector | val F1 | test AUC | test F1 | test recall | test false-flag rate | flag rate ABO JPEGs | flag rate finegrain |
+|---|---|---|---|---|---|---|---|
+| blockiness | 0.884 | 0.947 | 0.864 | 0.788 | 0.041 | 0.166 | 0.117 |
+| dct_quality | 0.995 | 0.995 | 0.997 | 0.995 | 0.000 | 0.003 | 0.000 |
+
+Deployed detector, test flag rate by encoding: png: 0.00 (n=75), 95: 0.00 (n=27), 85: 0.00 (n=32), 75: 0.00 (n=37), 30: 1.00 (n=73), 15: 1.00 (n=51), 5: 0.98 (n=65); severity exact among detected: 0.995.
+
+Real published images (no D11 labels → flag rate, not a measured error rate): ABO catalogue JPEGs n=900, median estimated quality 66, flagged 0.003; finegrain photos n=103, median estimated quality 96, flagged 0.000.
+
+Deblocking (test, PSNR dB vs the image before JPEG):
+
+| method | sev 1 (q30) | sev 2 (q15) | sev 3 (q5) |
+|---|---|---|---|
+| none | 37.89 | 34.57 | 28.01 |
+| gaussian | 36.59 | 34.29 | 28.20 |
+| bilateral | 38.36 | 34.85 | 28.05 |
+| grid | 38.10 | 34.74 | 28.04 |
+| grid+bilateral | 38.30 | 34.85 | 28.05 |
+| nlm | 37.69 | 35.03 | 27.77 |
+
+Full inspector on clean test references (strict_white_bg): q30: n=60, QLT-JPEG 1.00, final {'REJECT': 60}; q75: n=60, QLT-JPEG 0.00, final {'PASS': 54, 'REJECT': 3, 'AUTO_FIXED': 3}; no_jpeg: n=60, QLT-JPEG 0.00, final {'PASS': 55, 'AUTO_FIXED': 3, 'REJECT': 2}. D11 measurement time 1168 ms/image, timed inside 6 parallel workers next to the deblocking runs (an upper bound; the sequential per-stage cost is in `runtime.json`).
+
 **`results/measure_validation.json`** (generated 2026-11-04T21:01:21+00:00)
 
 2503 images featurised, 75 features. Train+val images that are clean or carry only the checked defect:
@@ -85,42 +116,42 @@ Decision on real holdout: not run yet — holdout not labelled (scripts/label_ho
 | text: stroke density | 665 | +0.063 | 0.550 | +0.260 | 0.609 |
 | border: band width | 672 | +1.000 | 1.000 | +1.000 | 1.000 |
 
-**`results/restoration.json`** (generated 2026-11-04T21:33:34+00:00)
+**`results/restoration.json`** (generated 2026-11-09T09:57:19+00:00)
 
 C4/C6 — mean PSNR (dB) / SSIM vs the exact clean reference, test images with one defect (oracle type):
 
 | defect | method | PSNR | SSIM | ms | n |
 |---|---|---|---|---|---|
 | D01 | (degraded, no fix) | 32.76 | 0.929 | 0 | 25 |
-| D01 | unsharp amount 0.5 | 33.46 | 0.932 | 57 | 25 |
-| D01 | unsharp amount 1.0 | 34.04 | 0.934 | 56 | 25 |
-| D01 | unsharp amount 2.0 | 34.54 | 0.935 | 57 | 25 |
+| D01 | unsharp amount 0.5 | 33.46 | 0.932 | 54 | 25 |
+| D01 | unsharp amount 1.0 | 34.04 | 0.934 | 53 | 25 |
+| D01 | unsharp amount 2.0 | 34.54 | 0.935 | 52 | 25 |
 | D02 gaussian | (degraded, no fix) | 28.64 | 0.548 | 0 | 7 |
-| D02 gaussian | auto (median if impulses else NLM) | 34.16 | 0.950 | 800 | 7 |
-| D02 gaussian | bilateral | 31.58 | 0.732 | 19 | 7 |
+| D02 gaussian | auto (median if impulses else NLM) | 34.16 | 0.950 | 661 | 7 |
+| D02 gaussian | bilateral | 31.58 | 0.732 | 20 | 7 |
 | D02 gaussian | gaussian | 32.04 | 0.900 | 1 | 7 |
 | D02 gaussian | median | 33.85 | 0.832 | 2 | 7 |
-| D02 gaussian | nlm | 34.16 | 0.950 | 808 | 7 |
+| D02 gaussian | nlm | 34.16 | 0.950 | 676 | 7 |
 | D02 salt_pepper | (degraded, no fix) | 19.87 | 0.552 | 0 | 11 |
-| D02 salt_pepper | auto (median if impulses else NLM) | 34.39 | 0.927 | 202 | 11 |
-| D02 salt_pepper | bilateral | 19.87 | 0.547 | 19 | 11 |
+| D02 salt_pepper | auto (median if impulses else NLM) | 34.39 | 0.927 | 167 | 11 |
+| D02 salt_pepper | bilateral | 19.87 | 0.547 | 21 | 11 |
 | D02 salt_pepper | gaussian | 28.58 | 0.678 | 1 | 11 |
 | D02 salt_pepper | median | 38.56 | 0.977 | 2 | 11 |
-| D02 salt_pepper | nlm | 20.29 | 0.572 | 785 | 11 |
+| D02 salt_pepper | nlm | 20.29 | 0.572 | 660 | 11 |
 | D03 | (degraded, no fix) | 20.84 | 0.920 | 0 | 17 |
-| D03 | CLAHE | 21.18 | 0.917 | 90 | 17 |
-| D03 | gamma (to clean targets) | 26.21 | 0.948 | 158 | 17 |
-| D03 | stretch | 20.74 | 0.915 | 153 | 17 |
+| D03 | CLAHE | 21.18 | 0.917 | 78 | 17 |
+| D03 | gamma (to clean targets) | 26.21 | 0.948 | 148 | 17 |
+| D03 | stretch | 20.74 | 0.915 | 136 | 17 |
 | D04 | (degraded, no fix) | 26.05 | 0.950 | 0 | 17 |
-| D04 | CLAHE | 25.69 | 0.971 | 85 | 17 |
-| D04 | gamma | 18.30 | 0.901 | 150 | 17 |
-| D04 | stretch (to clean spread) | 28.61 | 0.958 | 176 | 17 |
+| D04 | CLAHE | 25.69 | 0.971 | 79 | 17 |
+| D04 | gamma | 18.30 | 0.901 | 140 | 17 |
+| D04 | stretch (to clean spread) | 28.61 | 0.958 | 153 | 17 |
 | D05 | (degraded, no fix) | 21.39 | 0.988 | 0 | 17 |
-| D05 | gray-world | 25.52 | 0.994 | 51 | 17 |
-| D05 | white patch on background | 34.73 | 0.996 | 78 | 17 |
+| D05 | gray-world | 25.52 | 0.994 | 44 | 17 |
+| D05 | white patch on background | 34.73 | 0.996 | 67 | 17 |
 | D06 | (degraded, no fix) | 16.03 | 0.904 | 0 | 15 |
-| D06 | whitening, inspection mask | 31.05 | 0.983 | 73 | 15 |
-| D06 | whitening, true mask (upper bound) | 36.11 | 0.992 | 71 | 15 |
+| D06 | whitening, inspection mask | 31.05 | 0.983 | 68 | 15 |
+| D06 | whitening, true mask (upper bound) | 36.11 | 0.992 | 68 | 15 |
 | D08 | bicubic | 38.68 | 0.980 | 3 | 15 |
 | D08 | bilinear | 36.20 | 0.973 | 1 | 15 |
 | D08 | lanczos | 38.97 | 0.980 | 4 | 15 |
@@ -147,9 +178,9 @@ End-to-end (strict_white_bg, 360 test images): first verdicts {'AUTO_FIX': 137, 
 | D08 | 10 | 1.000 |
 | D10 | 31 | 0.968 |
 
-**`results/runtime.json`** (generated 2026-11-04T21:36:30+00:00)
+**`results/runtime.json`** (generated 2026-11-09T10:00:25+00:00)
 
-100 images, sequential, one process (22 logical cores, 16.6 GB RAM): stages preprocess 1 ms, segment 310 ms, measure 648 ms, decide 70 ms; fix + re-inspect 1214 ms when a fix runs (32% of images). Total per image: mean 1437 ms, p95 2603 ms → **41.4 images/minute**; peak memory 1085 MB.
+100 images, sequential, one process (22 logical cores, 16.6 GB RAM): stages preprocess 1 ms, segment 361 ms, measure 771 ms, decide 91 ms; fix + re-inspect 1411 ms when a fix runs (32% of images). Total per image: mean 1696 ms, p95 2855 ms → **35.0 images/minute**; peak memory 1117 MB.
 
 **`results/segmentation.json`** (generated 2026-11-04T20:27:55+00:00)
 

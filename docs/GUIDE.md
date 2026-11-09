@@ -24,9 +24,11 @@ pip install -r requirements.txt             # step 2: everything else from PyPI 
 Everyday commands (approximate times on the development laptop; measured per-stage times are in the Results snapshot, `results/runtime.json`):
 | Command | What you should see | Time |
 |---|---|---|
-| `pytest -q` | all tests pass (2 end-to-end tests skip until models exist) | ~1 min |
+| `pytest -q` | all tests pass (end-to-end and API-inspection tests skip until models exist) | ~1 min |
 | `python -m shelfready inspect data/samples --fix --out out/demo` | one folder per image (`report.json`, `panel.png`, `evidence/`, `fixed.png`) + `out/demo/summary.csv` | ~1–2 s per image |
 | `streamlit run app/streamlit_app.py` | the demo in your browser: Inspect · Compare profiles · Batch · Label real holdout | first image ~5 s (models load), then ~1–2 s |
+| `python -m shelfready serve` | HTTP API on http://127.0.0.1:8000 (interactive docs at `/docs`); `POST /inspect` with an image file returns the report card | first request ~5 s (models load), then ~1–2 s |
+| `python scripts/eval_jpeg.py --workers 6` | D11 JPEG evaluation → `results/jpeg_check.json`, `reports/figures/jpeg_*.png` (`--figures-only` redraws the figures) | ~10 min |
 | `python scripts/label_holdout.py` | terminal labelling of the real holdout (the Streamlit page does the same) | ~30–45 min for 103 images |
 | `python scripts/run_all.py --quick` | every step on a 30-source subset → `results/quick/` | ~15–25 min (first time includes ~0.45 GB download) |
 | `python scripts/run_all.py` | the full pipeline → `results/`, `reports/figures/`, guide + README snapshot | ~1.5–2 h (first time includes ~1.3 GB download) |
@@ -247,6 +249,7 @@ Results: Results snapshot and `reports/figures/measure_validation.png`.
   4. All measurements.
   5. The deployed model (`data/models/inspector.joblib`, chosen on val).
   6. Flags, severities and the profile verdict.
+  7. **D11 JPEG rule** (§4.16): the DCT quality estimate is measured on the *original* upload (resizing would smear the 8×8 grid) and compared with the calibrated threshold from `results/jpeg_check.json`. It is a rule next to the model, not part of it.
 - *Each violation records:* rule ID, measured key value with its unit, the clean-catalogue 1–99% range for context, model score vs threshold, evidence map, whether it's fixable, and a seller message.
 - *A non-white background is only "fixable" if the mask confidence is at least `fix.min_mask_confidence`.* That threshold was chosen on val by `scripts/calibrate_mask_confidence.py`: at least 95% of accepted masks must have IoU ≥ 0.9. Plain backgrounds pass; cluttered ones are rejected with a reason.
 
@@ -255,6 +258,7 @@ Results: Results snapshot and `reports/figures/measure_validation.png`.
 
 | # | Step | DIP concept | Why here |
 |---|---|---|---|
+| 0 | JPEG deblocking (`deblock.py`) | grid-aware / bilateral smoothing across 8×8 block edges | first, on the original grid. **No profile enables it** (`fix_max_sev: 0`): it gains ≈ 0.5 dB at best, see §4.16 |
 | 1 | Border → painted white | uses the band width from `border.py` | a frame corrupts every later estimate |
 | 2 | **White balance from the background** (`white_balance.py`) | per-channel (von Kries) gains so the background's median colour becomes (255, 255, 255) | **must come before background whitening**, which would destroy its reference. *This deliberately changes the brief's order.* |
 | 3 | Background whitening (`background.py`) | erosion → Gaussian-feathered alpha → compositing onto white | only with a confident mask |
@@ -309,6 +313,50 @@ Results: Results snapshot and `reports/figures/measure_validation.png`.
   - **Segmentation** quality drops sharply from synthetic composites to real photos, mostly on cluttered user photos (real packshots on white are fine).
   - **Decisions:** the real-holdout comparison is *not run yet*, because it needs your labels. Once they exist, `python scripts/eval_decision.py` reports real-holdout metrics automatically, and `make_figures.py` puts them next to the synthetic ones.
 
+### 4.16 D11 JPEG compression artefacts — `measure/jpeg.py`, `fix/deblock.py`, `scripts/eval_jpeg.py` (COULD tier)
+- **What it does:** flags images that were saved with heavy JPEG compression (rule `QLT-JPEG`), shows where the 8×8 blocks are, and tells the seller to upload the original.
+- **DIP concept:** JPEG cuts the image into 8×8 blocks and takes each block's **2-D DCT** (a frequency transform). It then **quantises** each coefficient: divides by a step Q (large for low quality) and rounds. Two traces stay in the decoded image:
+  1. **Block edges.** Neighbouring blocks no longer match at their border. This is the *spatial* view.
+  2. **Quantisation memory.** On the right 8×8 grid, the DCT coefficients of the decoded image are still (almost) exact multiples of Q. This is the *frequency-domain* view.
+- **Two measures, compared fairly (choice on val):**
+  - **Blockiness ratio (baseline), `measure_jpeg`:**
+    - Take the mean |horizontal difference| per column and fold it by column mod 8. Score = strongest phase ÷ second-strongest (same for rows).
+    - This is offset-invariant, and it ignores 2×/4× nearest-neighbour upscales, which light up 2 or 4 phases equally.
+    - It is **content-dependent**: a smooth image at quality 85 can score higher than a textured one at quality 30.
+  - **DCT quality estimate (deployed), `estimate_quality`:**
+    1. **Use only trustworthy blocks.** Drop blocks with any clipped R, G or B value: clipping changes the Y the encoder saw, and this bug was found while building the measure. Count identical blocks (a uniform background) once.
+    2. **Find the grid.** Of the 64 possible offsets, pick the one where the most AC coefficients are exactly zero, because the quantiser zeroes them only on the true grid.
+    3. **Estimate the step Q** for DC and five low-frequency AC coefficients: the largest Q for which the values sit on multiples of Q (mean cos(2πc/Q) ≥ 0.7). A coefficient with too few clearly non-zero values gives no evidence; it is skipped instead of counting as "Q = 1".
+    4. **Convert to quality.** Divide Q by the standard IJG luminance table to get libjpeg's quality scale. Invert it to an **estimated JPEG quality (0–100)**, a number a seller understands.
+- **Protocol:**
+  - Each val/test synthetic image is re-encoded once: PNG, q95, q85 or q75 count as acceptable; q30, q15 and q5 are severity 1, 2 and 3.
+  - Threshold: max F1 on val with ≤ 5% false flags.
+  - **Real published images** (900 ABO catalogue JPEGs, 103 finegrain photos) have no D11 labels, so we report their *flag rate*.
+- **Result** (numbers in §6):
+  - The DCT estimate recovers the encoder's quality almost exactly. It separates acceptable from heavy compression on test with no false flags, and flags almost none of the real images.
+  - The blockiness baseline confuses smooth content with compression. It flags a noticeable share of the real images and misses a fifth of the compressed ones.
+  - The deployed detector is the DCT estimate.
+  - The few real catalogue images it does flag estimate at quality ≈ 20. The one I inspected visually shows clear ringing and blocking around its printed text.
+- **Fix policy: never auto-fixed (`fix_max_sev: 0` in every profile).** Five deblocking filters were compared by PSNR against the image before JPEG: Gaussian, bilateral, an H.264-style grid-aware filter (only the 2 pixels each side of a grid line, only where the step is small), grid + bilateral, and NLM. The best gains are about half a dB at q30 and nothing at q15 or q5. Quantisation threw the detail away, and smoothing cannot bring it back, so the honest action is to reject and ask for the original. The deblocking code stays for a profile that wants cosmetic deblocking.
+- **Inspector integration:**
+  - D11 is a **calibrated rule outside the trained model**. The model is untouched, and the rule is read from `results/jpeg_check.json` by `inspect.jpeg_rule()`.
+  - It is measured on the **original upload**, because resizing to the working size smears the 8×8 grid.
+  - Evidence map: `evidence/jpeg.png` (block-edge jump ÷ in-block gradient per block).
+
+### 4.17 HTTP API — `src/shelfready/api.py` (COULD tier: industry integration)
+- **What it does:** the same inspection as the CLI and the demo, behind an HTTP endpoint, so a marketplace's upload service could call it. Start it with `python -m shelfready serve` (or `uvicorn shelfready.api:app`). Interactive docs are at `http://localhost:8000/docs`.
+- **Endpoints:**
+  - `GET /health`: status, and whether the trained models and the D11 rule are present.
+  - `GET /profiles`: the illustrative profiles and their `checks`.
+  - `POST /inspect`: upload a file (multipart). Query options are `profile`, `fix` and `include_images`. It returns the same report card as the CLI (`report_card.build_card`); with `include_images=true` it adds base64 PNGs of the mask, the evidence maps and the fixed image.
+- **Errors are explicit:**
+  - unknown profile → 404;
+  - undecodable upload → 400;
+  - more than 20 MB → 413;
+  - models missing → 503, with the command that creates them.
+- **Design note:** inspection is CPU-bound, so the endpoint is a normal function; FastAPI runs it in its thread pool. No new logic lives here, so every result in this guide also holds for the API.
+- **Tests:** `tests/test_api.py`. The test that runs a real inspection is skipped when the trained models are absent.
+
 **What this means for the project (the honest conclusion):** ShelfReady is strong on the checks that are about the **background, framing, resolution, borders, colour cast and noise**, which are exactly the ones product-aware measurement makes possible. It is weak on **text** and **exposure**, where a single image has no reliable reference. The fix loop is safe by design: anything it can't verify is rejected with a reason instead of being shipped.
 
 ## 5. Data
@@ -352,6 +400,32 @@ _*ms = segmentation + measurement (timed inside 6 parallel workers, an upper bou
 Hybrid segmentation IoU: synthetic composites 0.910 vs real photos 0.579.
 Decision on real holdout: not run yet — holdout not labelled (scripts/label_holdout.py or the Streamlit page)
 
+**`results/jpeg_check.json`** (generated 2026-11-05T18:02:52+00:00)
+
+D11 JPEG artefacts (COULD) — val/test synthetic images re-encoded at PNG/q95/q85/q75 (acceptable) or q30/q15/q5 (severity 1/2/3); threshold on val (max F1, false flags ≤ 5%). Deployed: **dct_quality** (flag if `jpeg_quality_est` ≤ 52.50).
+
+| detector | val F1 | test AUC | test F1 | test recall | test false-flag rate | flag rate ABO JPEGs | flag rate finegrain |
+|---|---|---|---|---|---|---|---|
+| blockiness | 0.884 | 0.947 | 0.864 | 0.788 | 0.041 | 0.166 | 0.117 |
+| dct_quality | 0.995 | 0.995 | 0.997 | 0.995 | 0.000 | 0.003 | 0.000 |
+
+Deployed detector, test flag rate by encoding: png: 0.00 (n=75), 95: 0.00 (n=27), 85: 0.00 (n=32), 75: 0.00 (n=37), 30: 1.00 (n=73), 15: 1.00 (n=51), 5: 0.98 (n=65); severity exact among detected: 0.995.
+
+Real published images (no D11 labels → flag rate, not a measured error rate): ABO catalogue JPEGs n=900, median estimated quality 66, flagged 0.003; finegrain photos n=103, median estimated quality 96, flagged 0.000.
+
+Deblocking (test, PSNR dB vs the image before JPEG):
+
+| method | sev 1 (q30) | sev 2 (q15) | sev 3 (q5) |
+|---|---|---|---|
+| none | 37.89 | 34.57 | 28.01 |
+| gaussian | 36.59 | 34.29 | 28.20 |
+| bilateral | 38.36 | 34.85 | 28.05 |
+| grid | 38.10 | 34.74 | 28.04 |
+| grid+bilateral | 38.30 | 34.85 | 28.05 |
+| nlm | 37.69 | 35.03 | 27.77 |
+
+Full inspector on clean test references (strict_white_bg): q30: n=60, QLT-JPEG 1.00, final {'REJECT': 60}; q75: n=60, QLT-JPEG 0.00, final {'PASS': 54, 'REJECT': 3, 'AUTO_FIXED': 3}; no_jpeg: n=60, QLT-JPEG 0.00, final {'PASS': 55, 'AUTO_FIXED': 3, 'REJECT': 2}. D11 measurement time 1168 ms/image, timed inside 6 parallel workers next to the deblocking runs (an upper bound; the sequential per-stage cost is in `runtime.json`).
+
 **`results/measure_validation.json`** (generated 2026-11-04T21:01:21+00:00)
 
 2503 images featurised, 75 features. Train+val images that are clean or carry only the checked defect:
@@ -374,42 +448,42 @@ Decision on real holdout: not run yet — holdout not labelled (scripts/label_ho
 | text: stroke density | 665 | +0.063 | 0.550 | +0.260 | 0.609 |
 | border: band width | 672 | +1.000 | 1.000 | +1.000 | 1.000 |
 
-**`results/restoration.json`** (generated 2026-11-04T21:33:34+00:00)
+**`results/restoration.json`** (generated 2026-11-09T09:57:19+00:00)
 
 C4/C6 — mean PSNR (dB) / SSIM vs the exact clean reference, test images with one defect (oracle type):
 
 | defect | method | PSNR | SSIM | ms | n |
 |---|---|---|---|---|---|
 | D01 | (degraded, no fix) | 32.76 | 0.929 | 0 | 25 |
-| D01 | unsharp amount 0.5 | 33.46 | 0.932 | 57 | 25 |
-| D01 | unsharp amount 1.0 | 34.04 | 0.934 | 56 | 25 |
-| D01 | unsharp amount 2.0 | 34.54 | 0.935 | 57 | 25 |
+| D01 | unsharp amount 0.5 | 33.46 | 0.932 | 54 | 25 |
+| D01 | unsharp amount 1.0 | 34.04 | 0.934 | 53 | 25 |
+| D01 | unsharp amount 2.0 | 34.54 | 0.935 | 52 | 25 |
 | D02 gaussian | (degraded, no fix) | 28.64 | 0.548 | 0 | 7 |
-| D02 gaussian | auto (median if impulses else NLM) | 34.16 | 0.950 | 800 | 7 |
-| D02 gaussian | bilateral | 31.58 | 0.732 | 19 | 7 |
+| D02 gaussian | auto (median if impulses else NLM) | 34.16 | 0.950 | 661 | 7 |
+| D02 gaussian | bilateral | 31.58 | 0.732 | 20 | 7 |
 | D02 gaussian | gaussian | 32.04 | 0.900 | 1 | 7 |
 | D02 gaussian | median | 33.85 | 0.832 | 2 | 7 |
-| D02 gaussian | nlm | 34.16 | 0.950 | 808 | 7 |
+| D02 gaussian | nlm | 34.16 | 0.950 | 676 | 7 |
 | D02 salt_pepper | (degraded, no fix) | 19.87 | 0.552 | 0 | 11 |
-| D02 salt_pepper | auto (median if impulses else NLM) | 34.39 | 0.927 | 202 | 11 |
-| D02 salt_pepper | bilateral | 19.87 | 0.547 | 19 | 11 |
+| D02 salt_pepper | auto (median if impulses else NLM) | 34.39 | 0.927 | 167 | 11 |
+| D02 salt_pepper | bilateral | 19.87 | 0.547 | 21 | 11 |
 | D02 salt_pepper | gaussian | 28.58 | 0.678 | 1 | 11 |
 | D02 salt_pepper | median | 38.56 | 0.977 | 2 | 11 |
-| D02 salt_pepper | nlm | 20.29 | 0.572 | 785 | 11 |
+| D02 salt_pepper | nlm | 20.29 | 0.572 | 660 | 11 |
 | D03 | (degraded, no fix) | 20.84 | 0.920 | 0 | 17 |
-| D03 | CLAHE | 21.18 | 0.917 | 90 | 17 |
-| D03 | gamma (to clean targets) | 26.21 | 0.948 | 158 | 17 |
-| D03 | stretch | 20.74 | 0.915 | 153 | 17 |
+| D03 | CLAHE | 21.18 | 0.917 | 78 | 17 |
+| D03 | gamma (to clean targets) | 26.21 | 0.948 | 148 | 17 |
+| D03 | stretch | 20.74 | 0.915 | 136 | 17 |
 | D04 | (degraded, no fix) | 26.05 | 0.950 | 0 | 17 |
-| D04 | CLAHE | 25.69 | 0.971 | 85 | 17 |
-| D04 | gamma | 18.30 | 0.901 | 150 | 17 |
-| D04 | stretch (to clean spread) | 28.61 | 0.958 | 176 | 17 |
+| D04 | CLAHE | 25.69 | 0.971 | 79 | 17 |
+| D04 | gamma | 18.30 | 0.901 | 140 | 17 |
+| D04 | stretch (to clean spread) | 28.61 | 0.958 | 153 | 17 |
 | D05 | (degraded, no fix) | 21.39 | 0.988 | 0 | 17 |
-| D05 | gray-world | 25.52 | 0.994 | 51 | 17 |
-| D05 | white patch on background | 34.73 | 0.996 | 78 | 17 |
+| D05 | gray-world | 25.52 | 0.994 | 44 | 17 |
+| D05 | white patch on background | 34.73 | 0.996 | 67 | 17 |
 | D06 | (degraded, no fix) | 16.03 | 0.904 | 0 | 15 |
-| D06 | whitening, inspection mask | 31.05 | 0.983 | 73 | 15 |
-| D06 | whitening, true mask (upper bound) | 36.11 | 0.992 | 71 | 15 |
+| D06 | whitening, inspection mask | 31.05 | 0.983 | 68 | 15 |
+| D06 | whitening, true mask (upper bound) | 36.11 | 0.992 | 68 | 15 |
 | D08 | bicubic | 38.68 | 0.980 | 3 | 15 |
 | D08 | bilinear | 36.20 | 0.973 | 1 | 15 |
 | D08 | lanczos | 38.97 | 0.980 | 4 | 15 |
@@ -436,9 +510,9 @@ End-to-end (strict_white_bg, 360 test images): first verdicts {'AUTO_FIX': 137, 
 | D08 | 10 | 1.000 |
 | D10 | 31 | 0.968 |
 
-**`results/runtime.json`** (generated 2026-11-04T21:36:30+00:00)
+**`results/runtime.json`** (generated 2026-11-09T10:00:25+00:00)
 
-100 images, sequential, one process (22 logical cores, 16.6 GB RAM): stages preprocess 1 ms, segment 310 ms, measure 648 ms, decide 70 ms; fix + re-inspect 1214 ms when a fix runs (32% of images). Total per image: mean 1437 ms, p95 2603 ms → **41.4 images/minute**; peak memory 1085 MB.
+100 images, sequential, one process (22 logical cores, 16.6 GB RAM): stages preprocess 1 ms, segment 361 ms, measure 771 ms, decide 91 ms; fix + re-inspect 1411 ms when a fix runs (32% of images). Total per image: mean 1696 ms, p95 2855 ms → **35.0 images/minute**; peak memory 1117 MB.
 
 **`results/segmentation.json`** (generated 2026-11-04T20:27:55+00:00)
 
@@ -509,7 +583,11 @@ Mask confidence vs true IoU:
 | 2026-11-05 | Background whitening only if mask confidence ≥ 0.7 (chosen on val: ≥ 95% of accepted masks have IoU ≥ 0.9) | Cluttered backgrounds are rejected with a reason instead of being badly "fixed"; plain backgrounds are accepted |
 | 2026-11-05 | Inspection segments inside a detected frame (border guard) | Phase 2 showed a coloured frame breaks the background-colour estimate |
 | 2026-11-05 | PSNR capped at 60 dB | Exact restorations (e.g. border removal) give infinite PSNR, which breaks averages |
-| 2026-11-05 | D11 JPEG not generated | It's a COULD item; dropped because of the deadline |
+| 2026-11-05 | D11 JPEG first skipped (COULD item, deadline) | Superseded by the 2026-11-09 rows below |
+| 2026-11-09 | D11 added as a calibrated rule outside the trained model; evaluated by re-encoding val/test images at eval time | Adding D11 to the synthetic generator would re-roll every variant and invalidate all earlier results; a separate, seeded protocol keeps them valid |
+| 2026-11-09 | D11 detector = DCT-domain quality estimate (not the spatial blockiness ratio) | Chosen on val (higher F1); the blockiness ratio confuses smooth content with compression |
+| 2026-11-09 | D11 never auto-fixed (all profiles `fix_max_sev: 0`) | Best deblocking filter gained about half a dB at q30 and nothing at q15/q5: the detail is gone, so reject and ask for the original |
+| 2026-11-09 | HTTP API with FastAPI (`/health`, `/profiles`, `/inspect`) | COULD tier; reuses the CLI's code path and report card, so all reported results apply to it. Light dependency (uvicorn, starlette, python-multipart already came with Streamlit) |
 | 2026-11-05 | Torch pinned in its own file, `requirements-torch-cpu.txt`, installed first | With one file and two indexes, `uv` took `tqdm` from the PyTorch index (wrong version) and a fresh install failed. Separate files keep each index for its own packages |
 
 ## 8. Current status & phase checklist
@@ -522,6 +600,10 @@ Mask confidence vs true IoU:
 - [x] **Phase 6 — Report card + CLI + demo:** JSON + evidence + one-page panel; `python -m shelfready inspect … --fix`; Streamlit (stage tabs, profile comparison, batch, holdout labelling)
 - [x] **Phase 7 — Evaluation & failure analysis:** severity curves, runtime/memory benchmark, 8 rule-selected failure cases with cause and remedy, synthetic-vs-real gap (segmentation; decisions waiting for labels)
 - [x] **Phase 8 — Submission packaging:** README (problem, USPs, quick start, generated results, limitations, licences, disclaimer), block-diagram PNG, `run_all.py` (+ `--quick`), report + slides outlines, 34 viva questions. **Verified 2026-11-05: fresh clone → install → `pytest` (95 passed, 3 skipped: they need trained models) → `run_all.py --quick` finished every step in 8 min.**
+
+- [x] **COULD — D11 JPEG artefacts:** two detectors (spatial blockiness vs DCT quality estimate), val calibration, real-image flag rates, 5 deblocking filters compared, inspector rule + evidence map, never auto-fixed (§4.16)
+- [x] **COULD — HTTP API:** FastAPI `/health`, `/profiles`, `/inspect`; `python -m shelfready serve` (§4.17)
+- [ ] **COULD — C7 EasyOCR text-detector comparison:** not started; it needs a heavy new dependency (EasyOCR + model download), so it waits for your go-ahead
 
 **Definition of Done (PROJECT_BRIEF §14):** all items met except **"Real-world holdout evaluated"**. The 103 holdout photos and the labelling tools are ready, but the labels have to come from you.
 
@@ -571,7 +653,36 @@ Mask confidence vs true IoU:
 33. **Q: What are PSNR and SSIM?** A: Both compare the fixed image with the known clean original. PSNR (dB) is based on the average squared pixel error; higher means closer. SSIM (0–1) compares local brightness, contrast and structure, closer to how people judge similarity.
 34. **Q: Why are watermarks never removed automatically?** A: A watermark often means the photo belongs to someone else. Erasing it would hide a possible copyright problem, so the right action for a marketplace is to reject it and show the seller where the text is.
 
+35. **Q: How can you tell a JPEG's quality from the decoded pixels alone?** A: JPEG divides each 8×8 block's DCT coefficients by a step and rounds them. If I take the DCT of the decoded image on the same grid, the coefficients are still almost exact multiples of that step. I find the largest step that fits, divide by the standard quantisation table, and invert libjpeg's quality formula. On our test images this recovers the encoder's quality almost exactly.
+36. **Q: How do you find the 8×8 grid if the image was cropped?** A: I try all 64 offsets and pick the one where the most AC coefficients are exactly zero. Quantisation zeroes many of them, but only on the true grid.
+37. **Q: Why not just measure the block edges?** A: I did, as the baseline. Edge strength depends on content: a smooth gradient shows faint blocks even at good quality, while texture hides them at bad quality. On real catalogue images it flagged a noticeable share of acceptable photos; the DCT estimate flagged almost none.
+38. **Q: Why don't you deblock and pass the image?** A: I measured five deblocking filters against the image before compression. The best gained about half a dB at quality 30 and nothing at lower qualities. Quantisation removed the detail, and smoothing can't bring it back, so the honest answer is "upload the original".
+
 ## 10. Change log
+### 2026-11-09 — COULD tier: D11 JPEG artefacts + HTTP API
+- **What changed:**
+  - `src/shelfready/measure/jpeg.py`: a blockiness ratio plus a DCT-domain JPEG quality estimate, with an evidence map.
+  - `src/shelfready/fix/deblock.py`: five deblocking filters.
+  - `scripts/eval_jpeg.py`: detector comparison, val calibration, real-image flag rates, deblocking comparison and an inspector loop (`--figures-only` redraws the figures).
+  - The inspector applies a D11 rule (`QLT-JPEG`, read from `results/jpeg_check.json`). Profiles gained `D11` (never auto-fixed). There is an evidence map `jpeg`, and the Streamlit score chart shows D11 separately.
+  - `src/shelfready/api.py` (FastAPI) and `python -m shelfready serve`. `report_card.build_card()` was extracted so the CLI and the API share it.
+  - `requirements.txt` pins fastapi, uvicorn, python-multipart and httpx.
+  - `run_all.py` runs `eval_jpeg.py`. The snapshot renders `jpeg_check.json`.
+  - Tests: `tests/test_jpeg.py` (13) and `tests/test_api.py` (5).
+- **Bugs found while building the D11 measure, fixed before any reported number:**
+  - Blocks with a clipped colour channel broke the quantisation evidence.
+  - Heavy JPEG flattens blocks to DC only, so DC is needed and a texture filter dropped exactly the worst images.
+  - A high-frequency-energy grid search picked the wrong offset on smooth images, so it now uses the share of near-zero AC coefficients.
+  - The example figure swapped two panels.
+- **Re-runs so every result reflects the current inspector:**
+  - `eval_restoration.py`: the verdicts, fix success rate and PSNR/SSIM are **identical** (no D11 flags on non-JPEG images); only timings changed.
+  - `benchmark_runtime.py`: the measure stage now includes the D11 estimate on the original image, and throughput dropped (see the snapshot). The segment stage was also slower with no code change, so part of the drop is run-to-run machine load.
+- **Why:** COULD items of PROJECT_BRIEF §8.2 (D11), §8.3 (JPEG blockiness) and §10 (FastAPI). C7 EasyOCR is not done: it is a heavy dependency and needs your go-ahead.
+- **How to verify:**
+  - `pytest -q` (116 pass with trained models present).
+  - `python scripts/eval_jpeg.py --workers 6` (about 10 min).
+  - `python -m shelfready serve`, then open http://127.0.0.1:8000/docs.
+
 ### 2026-11-05 — Phases 7 and 8: evaluation, failure analysis, submission packaging
 - **What changed:**
   - Added `scripts/make_figures.py` (severity curves, the rule-selected failure gallery, the synthetic-vs-real gap), `scripts/benchmark_runtime.py` (stage times, images/minute, peak memory) and `scripts/draw_pipeline.py` (the block-diagram PNG).

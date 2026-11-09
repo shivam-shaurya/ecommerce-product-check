@@ -26,3 +26,4 @@ checks:
   D08: {enforce: true, min_sev: 1, fix_max_sev: 1}   # LOW_RES: only above the hard minimum
   D09: {enforce: true, min_sev: 1, fix_max_sev: 0}   # TEXT_WATERMARK: never auto-fixed
   D10: {enforce: true, min_sev: 1, fix_max_sev: 3}   # BORDER
+  D11: {enforce: true, min_sev: 1, fix_max_sev: 0}   # JPEG_ARTEFACTS: never auto-fixed (deblocking cannot restore lost detail; see results/jpeg_check.json)

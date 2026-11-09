@@ -154,9 +154,44 @@ def _render_failures(d: dict) -> list[str]:
             + "; ".join(c["title"] for c in d["cases"]) + "."]
 
 
+def _render_jpeg(d: dict) -> list[str]:
+    r = d["deployed_rule"]
+    op = "≥" if r["higher_is_worse"] else "≤"
+    lines = [f"D11 JPEG artefacts (COULD) — val/test synthetic images re-encoded at PNG/q95/q85/q75 (acceptable) or "
+             f"q30/q15/q5 (severity 1/2/3); threshold on val (max F1, false flags ≤ {d['protocol']['false_flag_budget']:.0%}). "
+             f"Deployed: **{d['deployed_detector']}** (flag if `{r['feature']}` {op} {r['threshold']:.2f}).", "",
+             "| detector | val F1 | test AUC | test F1 | test recall | test false-flag rate | flag rate ABO JPEGs | flag rate finegrain |",
+             "|---|---|---|---|---|---|---|---|"]
+    for n, v in d["detectors"].items():
+        t, rf = v["test"], v["real_flag_rate"]
+        lines.append(f"| {n} | {v['calibration_val']['val_f1']:.3f} | {t['auc']:.3f} | {t['f1']:.3f} | {t['recall']:.3f} | "
+                     f"{t['false_flag_rate']:.3f} | {rf.get('ABO catalogue JPEGs', float('nan')):.3f} | "
+                     f"{rf.get('finegrain photos', float('nan')):.3f} |")
+    bq = d["test"]["by_quality"]
+    lines += ["", "Deployed detector, test flag rate by encoding: " + ", ".join(f"{q}: {v['flag_rate']:.2f} (n={v['n']})" for q, v in bq.items())
+              + f"; severity exact among detected: {d['test']['severity_exact_among_detected']:.3f}.",
+              "", "Real published images (no D11 labels → flag rate, not a measured error rate): "
+              + "; ".join(f"{s} n={v['n']}, median estimated quality {v['median_quality_est']:.0f}, flagged {v['flag_rate']:.3f}"
+                          for s, v in d["real_published_images"].items()) + ".",
+              "", "Deblocking (test, PSNR dB vs the image before JPEG):", ""]
+    tab = {}
+    for row in d["deblocking_test"]:
+        tab.setdefault(row["method"], {})[row["severity"]] = row["psnr"]
+    lines += ["| method | sev 1 (q30) | sev 2 (q15) | sev 3 (q5) |", "|---|---|---|---|"]
+    for m, v in tab.items():
+        lines.append(f"| {m} | " + " | ".join(f"{v.get(s, float('nan')):.2f}" for s in (1, 2, 3)) + " |")
+    e = d["end_to_end_strict_white_bg"]
+    lines += ["", "Full inspector on clean test references (strict_white_bg): "
+              + "; ".join(f"{k}: n={v['n']}, QLT-JPEG {v['violation_qlt_jpeg']:.2f}, final {v['final_verdicts']}" for k, v in e.items())
+              + f". D11 measurement time {d['runtime_ms_measure']:.0f} ms/image, timed inside 6 parallel workers next to "
+                "the deblocking runs (an upper bound; the sequential per-stage cost is in `runtime.json`)."]
+    return lines
+
+
 RENDERERS = {"restoration.json": _render_restoration, "runtime.json": _render_runtime, "gap.json": _render_gap,
              "failure_gallery.json": _render_failures,"dataset_stats.json": _render_dataset_stats, "segmentation.json": _render_segmentation,
-             "measure_validation.json": _render_measure_validation, "decision.json": _render_decision}
+             "measure_validation.json": _render_measure_validation, "decision.json": _render_decision,
+             "jpeg_check.json": _render_jpeg}
 
 
 def build_snapshot(results_dir: Path, max_rows_per_file: int = 25) -> str:

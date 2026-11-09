@@ -29,7 +29,8 @@ Every figure and table slot below points at a file that a script in this reposit
   - Rules with clean-quantile thresholds (B0/B1), GBM (M1), CNN embeddings (M2), fusion (M3).
   - Calibration on val with the false-reject budget.
 - **3.5 Auto-fix and re-verify:** the fix order table with justifications (`docs/GUIDE.md` §4.13), the confidence gate, and why watermarks are never removed.
-- **3.6 Report card and interfaces:** → example `out/demo/<image>/panel.png` (generate with the CLI command in the README).
+- **3.5b D11 JPEG:** the DCT quantisation-step estimate → estimated quality; grid search; the clipping and DC pitfalls (`docs/GUIDE.md` §4.16).
+- **3.6 Report card and interfaces:** → example `out/demo/<image>/panel.png` (generate with the CLI command in the README). Interfaces: CLI, Streamlit demo, HTTP API (`python -m shelfready serve`).
 
 ## 4. Experiments and results (≈ 3 pages)
 - **4.1 C2 Segmentation:**
@@ -44,7 +45,12 @@ Every figure and table slot below points at a file that a script in this reposit
   - Table: PSNR/SSIM per fix alternative (`results/restoration.json`).
   - Figures: `restoration_c4.png`, `restoration_order.png`, `restoration_before_after.png`, `restoration_fix_success.png`.
   - End-to-end fix success rate.
-- **4.5 Runtime and memory:** `results/runtime.json` (stage times, images/minute, peak RSS).
+- **4.5 D11 JPEG artefacts (COULD):**
+  - Table: the two detectors (blockiness vs DCT quality estimate), with val F1, test AUC/F1/false-flag rate and real-image flag rates (`results/jpeg_check.json`).
+  - Table: deblocking PSNR by severity.
+  - Figures: `jpeg_detectors.png`, `jpeg_deblock.png`, `jpeg_example.png`.
+  - Discussion: spatial vs frequency-domain evidence; why heavy compression is rejected, not fixed.
+- **4.5b Runtime and memory:** `results/runtime.json` (stage times, images/minute, peak RSS).
 - **4.6 Real holdout and the synthetic-vs-real gap:** `results/gap.json` (+ real-holdout rows in `decision.json` once labelled).
 
 ## 5. Failure analysis (≈ 1 page)

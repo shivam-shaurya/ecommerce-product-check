@@ -24,3 +24,4 @@ checks:
   D08: {enforce: true, min_sev: 1, fix_max_sev: 1}
   D09: {enforce: true, min_sev: 1, fix_max_sev: 0}
   D10: {enforce: true, min_sev: 1, fix_max_sev: 3}
+  D11: {enforce: true, min_sev: 1, fix_max_sev: 0}   # JPEG_ARTEFACTS: never auto-fixed (deblocking cannot restore lost detail; see results/jpeg_check.json)

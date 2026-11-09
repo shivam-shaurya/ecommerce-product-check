@@ -1,6 +1,8 @@
 """Auto-fix + re-verify.
 
 Order (and why):
+  0. JPEG deblocking (mild only)                   (first: block edges fool every later estimate, and
+                                                    sharpening would amplify them; needs the original 8×8 grid)
   1. border → paint the detected frame white      (a frame corrupts every later estimate)
   2. white balance from the background            (must run BEFORE background whitening: it needs the
                                                     original background as its white reference)
@@ -20,12 +22,13 @@ import numpy as np
 
 from shelfready.config import load_config
 from shelfready.fix.background import whiten_background
+from shelfready.fix.deblock import deblock
 from shelfready.fix.denoise import auto_denoise
 from shelfready.fix.geometry import reframe, upscale
 from shelfready.fix.sharpen import amount_from_deficit, unsharp_mask
 from shelfready.fix.tone import contrast_stretch, gamma_correct
 from shelfready.fix.white_balance import white_patch_background
-from shelfready.inspect import Inspection, inspect, load_bundle
+from shelfready.inspect import Inspection, inspect, jpeg_rule, load_bundle
 
 
 def apply_fixes(ins: Inspection, profile: dict, bundle: dict | None = None) -> tuple[np.ndarray, list[str]]:
@@ -38,6 +41,12 @@ def apply_fixes(ins: Inspection, profile: dict, bundle: dict | None = None) -> t
     rgb, mask = ins.wi.rgb.copy(), ins.mask.copy()
     bg = ins.artefacts["regions"].background
     applied = []
+    if "D11" in todo:
+        method = jpeg_rule()["deblock_method"]
+        if ins.wi.scale < 1.0 and method.startswith("grid"):
+            method = "bilateral"  # the working copy was resized: the 8×8 grid no longer lines up
+        rgb = deblock(rgb, method, int(f["jpeg_phase_x"]), int(f["jpeg_phase_y"]))
+        applied.append(f"deblock_{method}")
     if "D10" in todo:
         w = int(round(f["border_width_mean"])) + 2
         rgb[:w], rgb[-w:], rgb[:, :w], rgb[:, -w:] = 255, 255, 255, 255

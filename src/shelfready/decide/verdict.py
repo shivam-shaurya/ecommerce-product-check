@@ -4,7 +4,8 @@ from __future__ import annotations
 
 CODES = [f"D{i:02d}" for i in range(1, 11)]
 NAMES = {"D01": "BLUR", "D02": "NOISE", "D03": "EXPOSURE", "D04": "LOW_CONTRAST", "D05": "COLOR_CAST",
-         "D06": "NON_WHITE_BG", "D07": "FRAMING", "D08": "LOW_RES", "D09": "TEXT_WATERMARK", "D10": "BORDER"}
+         "D06": "NON_WHITE_BG", "D07": "FRAMING", "D08": "LOW_RES", "D09": "TEXT_WATERMARK", "D10": "BORDER",
+         "D11": "JPEG_ARTEFACTS"}  # D11: calibrated rule outside CODES (not in the trained model / synthetic set)
 VERDICTS = ["PASS", "AUTO_FIX", "REJECT"]
 
 

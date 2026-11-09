@@ -1,0 +1,482 @@
+{
+  "meta": {
+    "generated_utc": "2026-11-05T18:02:52+00:00",
+    "seed": 42,
+    "versions": {
+      "python": "3.12.16",
+      "platform": "Windows-11-10.0.26300-SP0",
+      "numpy": "2.5.4",
+      "opencv-python": "5.0.0.93",
+      "scikit-image": "0.26.0",
+      "scipy": "1.18.1",
+      "pandas": "3.1.1",
+      "scikit-learn": "1.9.1",
+      "lightgbm": "4.7.0",
+      "torch": "2.15.0+cpu",
+      "torchvision": "0.29.2+cpu",
+      "matplotlib": "3.11.2",
+      "pyyaml": "6.0.3"
+    }
+  },
+  "quick": false,
+  "protocol": {
+    "settings": [
+      "png",
+      95,
+      85,
+      75,
+      30,
+      15,
+      5
+    ],
+    "probabilities": [
+      0.2,
+      0.1,
+      0.1,
+      0.1,
+      0.16666666666666666,
+      0.16666666666666666,
+      0.16666666666666666
+    ],
+    "severity_by_quality": {
+      "30": 1,
+      "15": 2,
+      "5": 3
+    },
+    "false_flag_budget": 0.05
+  },
+  "deployed_detector": "dct_quality",
+  "deployed_rule": {
+    "feature": "jpeg_quality_est",
+    "higher_is_worse": false,
+    "threshold": 52.500000357627876,
+    "val_f1": 0.9945652173913043,
+    "val_false_flag_rate": 0.0,
+    "severity_cuts": [
+      20.46943416522535,
+      7.9744999493628095
+    ],
+    "val_auc": 0.9892818532818534,
+    "val_median_by_severity": {
+      "1": 29.52029478741333,
+      "2": 14.193548474425953,
+      "3": 4.48039118314699
+    },
+    "deblock_method": "bilateral",
+    "deblock_val_psnr_sev1": {
+      "none": 38.81395171515776,
+      "gaussian": 37.35637555397878,
+      "bilateral": 39.31225971469417,
+      "grid": 39.00772253464855,
+      "grid+bilateral": 39.2127183319736,
+      "nlm": 38.558838049080805
+    },
+    "clean_range_1_99pct": [
+      95.73674220219254,
+      95.83333320915699
+    ]
+  },
+  "detectors": {
+    "blockiness": {
+      "calibration_val": {
+        "feature": "jpeg_blockiness",
+        "higher_is_worse": true,
+        "threshold": 1.3807946145534515,
+        "val_f1": 0.884393063583815,
+        "val_false_flag_rate": 0.045714285714285714,
+        "severity_cuts": [
+          1.643811419489777,
+          2.3216853024077295
+        ],
+        "val_auc": 0.9388725868725869,
+        "val_median_by_severity": {
+          "1": 1.4636468589305878,
+          "2": 1.8461529612541199,
+          "3": 2.919705331325531
+        }
+      },
+      "test": {
+        "n": 360,
+        "n_positive": 189,
+        "auc": 0.9467495900244438,
+        "precision": 0.9551282051282052,
+        "recall": 0.7883597883597884,
+        "f1": 0.863768115942029,
+        "false_flag_rate": 0.04093567251461988,
+        "false_flag_rate_on_images_with_other_defects": 0.031746031746031744,
+        "severity_exact_among_detected": 0.6778523489932886,
+        "by_quality": {
+          "png": {
+            "n": 75,
+            "flag_rate": 0.0
+          },
+          "95": {
+            "n": 27,
+            "flag_rate": 0.0
+          },
+          "85": {
+            "n": 32,
+            "flag_rate": 0.09375
+          },
+          "75": {
+            "n": 37,
+            "flag_rate": 0.10810810810810811
+          },
+          "30": {
+            "n": 73,
+            "flag_rate": 0.6027397260273972
+          },
+          "15": {
+            "n": 51,
+            "flag_rate": 0.8431372549019608
+          },
+          "5": {
+            "n": 65,
+            "flag_rate": 0.9538461538461539
+          }
+        }
+      },
+      "real_flag_rate": {
+        "ABO catalogue JPEGs": 0.16555555555555557,
+        "finegrain photos": 0.11650485436893204
+      }
+    },
+    "dct_quality": {
+      "calibration_val": {
+        "feature": "jpeg_quality_est",
+        "higher_is_worse": false,
+        "threshold": 52.500000357627876,
+        "val_f1": 0.9945652173913043,
+        "val_false_flag_rate": 0.0,
+        "severity_cuts": [
+          20.46943416522535,
+          7.9744999493628095
+        ],
+        "val_auc": 0.9892818532818534,
+        "val_median_by_severity": {
+          "1": 29.52029478741333,
+          "2": 14.193548474425953,
+          "3": 4.48039118314699
+        }
+      },
+      "test": {
+        "n": 360,
+        "n_positive": 189,
+        "auc": 0.9947863485875181,
+        "precision": 1.0,
+        "recall": 0.9947089947089947,
+        "f1": 0.9973474801061007,
+        "false_flag_rate": 0.0,
+        "false_flag_rate_on_images_with_other_defects": 0.0,
+        "severity_exact_among_detected": 0.9946808510638298,
+        "by_quality": {
+          "png": {
+            "n": 75,
+            "flag_rate": 0.0
+          },
+          "95": {
+            "n": 27,
+            "flag_rate": 0.0
+          },
+          "85": {
+            "n": 32,
+            "flag_rate": 0.0
+          },
+          "75": {
+            "n": 37,
+            "flag_rate": 0.0
+          },
+          "30": {
+            "n": 73,
+            "flag_rate": 1.0
+          },
+          "15": {
+            "n": 51,
+            "flag_rate": 1.0
+          },
+          "5": {
+            "n": 65,
+            "flag_rate": 0.9846153846153847
+          }
+        }
+      },
+      "real_flag_rate": {
+        "ABO catalogue JPEGs": 0.0033333333333333335,
+        "finegrain photos": 0.0
+      }
+    }
+  },
+  "test": {
+    "n": 360,
+    "n_positive": 189,
+    "auc": 0.9947863485875181,
+    "precision": 1.0,
+    "recall": 0.9947089947089947,
+    "f1": 0.9973474801061007,
+    "false_flag_rate": 0.0,
+    "false_flag_rate_on_images_with_other_defects": 0.0,
+    "severity_exact_among_detected": 0.9946808510638298,
+    "by_quality": {
+      "png": {
+        "n": 75,
+        "flag_rate": 0.0
+      },
+      "95": {
+        "n": 27,
+        "flag_rate": 0.0
+      },
+      "85": {
+        "n": 32,
+        "flag_rate": 0.0
+      },
+      "75": {
+        "n": 37,
+        "flag_rate": 0.0
+      },
+      "30": {
+        "n": 73,
+        "flag_rate": 1.0
+      },
+      "15": {
+        "n": 51,
+        "flag_rate": 1.0
+      },
+      "5": {
+        "n": 65,
+        "flag_rate": 0.9846153846153847
+      }
+    }
+  },
+  "deblocking_test": [
+    {
+      "severity": 1,
+      "quality": 30,
+      "method": "none",
+      "n": 73,
+      "psnr": 37.88936941548718,
+      "ssim": 0.9325615055292182,
+      "ms": 0.0
+    },
+    {
+      "severity": 1,
+      "quality": 30,
+      "method": "gaussian",
+      "n": 73,
+      "psnr": 36.59458901435606,
+      "ssim": 0.9292967831089219,
+      "ms": 1.106580819819786
+    },
+    {
+      "severity": 1,
+      "quality": 30,
+      "method": "bilateral",
+      "n": 73,
+      "psnr": 38.35567825948713,
+      "ssim": 0.9369893045846621,
+      "ms": 4.882606853131358
+    },
+    {
+      "severity": 1,
+      "quality": 30,
+      "method": "grid",
+      "n": 73,
+      "psnr": 38.098245111715116,
+      "ssim": 0.9346235255737719,
+      "ms": 114.83180136834463
+    },
+    {
+      "severity": 1,
+      "quality": 30,
+      "method": "grid+bilateral",
+      "n": 73,
+      "psnr": 38.301563399458274,
+      "ssim": 0.9364404434041363,
+      "ms": 129.19644108648117
+    },
+    {
+      "severity": 1,
+      "quality": 30,
+      "method": "nlm",
+      "n": 73,
+      "psnr": 37.68735137620805,
+      "ssim": 0.9358886612807031,
+      "ms": 850.0239575355097
+    },
+    {
+      "severity": 2,
+      "quality": 15,
+      "method": "none",
+      "n": 51,
+      "psnr": 34.56904329303366,
+      "ssim": 0.905953581594395,
+      "ms": 0.0
+    },
+    {
+      "severity": 2,
+      "quality": 15,
+      "method": "gaussian",
+      "n": 51,
+      "psnr": 34.28805350271449,
+      "ssim": 0.9093289471855271,
+      "ms": 1.117976471398245
+    },
+    {
+      "severity": 2,
+      "quality": 15,
+      "method": "bilateral",
+      "n": 51,
+      "psnr": 34.85436065337463,
+      "ssim": 0.9114437345585966,
+      "ms": 4.351739212414067
+    },
+    {
+      "severity": 2,
+      "quality": 15,
+      "method": "grid",
+      "n": 51,
+      "psnr": 34.7399355284274,
+      "ssim": 0.9103785129050331,
+      "ms": 108.57282157110818
+    },
+    {
+      "severity": 2,
+      "quality": 15,
+      "method": "grid+bilateral",
+      "n": 51,
+      "psnr": 34.85481526803505,
+      "ssim": 0.9123756194879374,
+      "ms": 119.85863138255024
+    },
+    {
+      "severity": 2,
+      "quality": 15,
+      "method": "nlm",
+      "n": 51,
+      "psnr": 35.03192000854435,
+      "ssim": 0.9160502856519724,
+      "ms": 960.6491156885693
+    },
+    {
+      "severity": 3,
+      "quality": 5,
+      "method": "none",
+      "n": 65,
+      "psnr": 28.013941705327017,
+      "ssim": 0.9000268656922469,
+      "ms": 0.0
+    },
+    {
+      "severity": 3,
+      "quality": 5,
+      "method": "gaussian",
+      "n": 65,
+      "psnr": 28.200621497024784,
+      "ssim": 0.9070849116259941,
+      "ms": 1.0791661558099663
+    },
+    {
+      "severity": 3,
+      "quality": 5,
+      "method": "bilateral",
+      "n": 65,
+      "psnr": 28.053467294537196,
+      "ssim": 0.9017344119849207,
+      "ms": 3.6400630747756133
+    },
+    {
+      "severity": 3,
+      "quality": 5,
+      "method": "grid",
+      "n": 65,
+      "psnr": 28.038703410208687,
+      "ssim": 0.9016132140216423,
+      "ms": 111.09589845336114
+    },
+    {
+      "severity": 3,
+      "quality": 5,
+      "method": "grid+bilateral",
+      "n": 65,
+      "psnr": 28.051882846983915,
+      "ssim": 0.9022966828093191,
+      "ms": 123.41125385047725
+    },
+    {
+      "severity": 3,
+      "quality": 5,
+      "method": "nlm",
+      "n": 65,
+      "psnr": 27.772553625567244,
+      "ssim": 0.9106479159687739,
+      "ms": 858.4693569206418
+    }
+  ],
+  "real_published_images": {
+    "ABO catalogue JPEGs": {
+      "n": 900,
+      "flag_rate": 0.0033333333333333335,
+      "severity_counts": {
+        "0": 897,
+        "2": 3
+      },
+      "median_blockiness": 1.1692745983600616,
+      "median_quality_est": 66.14583134651184
+    },
+    "finegrain photos": {
+      "n": 103,
+      "flag_rate": 0.0,
+      "severity_counts": {
+        "0": 103
+      },
+      "median_blockiness": 1.1195927262306213,
+      "median_quality_est": 95.64393907785416
+    }
+  },
+  "end_to_end_strict_white_bg": {
+    "q30": {
+      "n": 60,
+      "d11_flagged": 1.0,
+      "violation_qlt_jpeg": 1.0,
+      "median_quality_est": 29.52029478741333,
+      "first_verdicts": {
+        "REJECT": 60
+      },
+      "final_verdicts": {
+        "REJECT": 60
+      }
+    },
+    "q75": {
+      "n": 60,
+      "d11_flagged": 0.0,
+      "violation_qlt_jpeg": 0.0,
+      "median_quality_est": 75.0,
+      "first_verdicts": {
+        "PASS": 54,
+        "AUTO_FIX": 5,
+        "REJECT": 1
+      },
+      "final_verdicts": {
+        "PASS": 54,
+        "REJECT": 3,
+        "AUTO_FIXED": 3
+      }
+    },
+    "no_jpeg": {
+      "n": 60,
+      "d11_flagged": 0.0,
+      "violation_qlt_jpeg": 0.0,
+      "median_quality_est": 95.83333320915699,
+      "first_verdicts": {
+        "PASS": 55,
+        "AUTO_FIX": 4,
+        "REJECT": 1
+      },
+      "final_verdicts": {
+        "PASS": 55,
+        "AUTO_FIXED": 3,
+        "REJECT": 2
+      }
+    }
+  },
+  "runtime_ms_measure": 1167.5470368040906
+}

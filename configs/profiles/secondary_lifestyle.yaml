@@ -24,3 +24,4 @@ checks:
   D08: {enforce: true, min_sev: 1, fix_max_sev: 1}
   D09: {enforce: true, min_sev: 1, fix_max_sev: 0}
   D10: {enforce: true, min_sev: 1, fix_max_sev: 3}
+  D11: {enforce: true, min_sev: 2, fix_max_sev: 0}   # JPEG_ARTEFACTS: only moderate+ compression; never auto-fixed (lost detail; see results/jpeg_check.json)

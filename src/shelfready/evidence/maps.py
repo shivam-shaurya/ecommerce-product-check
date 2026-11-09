@@ -89,6 +89,11 @@ def border_evidence(rgb: np.ndarray, width: float) -> np.ndarray:
     return out
 
 
+def jpeg_evidence(rgb: np.ndarray, jpeg_map: np.ndarray) -> np.ndarray:
+    """Per 8×8 block: jump across the block's grid lines / gradient inside it (darker blue = blockier)."""
+    return _heat(np.clip(jpeg_map - 1.0, 0, None), rgb)
+
+
 def all_evidence(wi, mask: np.ndarray, feats: dict, art: dict, bg_tol: float = 3.0) -> dict[str, np.ndarray]:
     """Every evidence image for one inspected image."""
     rgb, gray = wi.rgb, wi.gray
@@ -100,4 +105,5 @@ def all_evidence(wi, mask: np.ndarray, feats: dict, art: dict, bg_tol: float = 3
         "framing": framing_evidence(rgb, mask, feats["frame_fill_product"], feats["frame_offset_product"]),
         "text": text_evidence(rgb, art["text_boxes"], art["regions"].product),
         "border": border_evidence(rgb, feats["border_width_mean"]),
+        **({"jpeg": jpeg_evidence(rgb, art["jpeg_map"])} if "jpeg_map" in art else {}),
     }

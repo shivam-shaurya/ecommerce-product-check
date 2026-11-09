@@ -117,7 +117,12 @@ if page == "Inspect":
                                                         "fixable", "seller_message"]], width="stretch")
         else:
             st.success("No violations under this profile.")
-        st.bar_chart(pd.Series({f"{c} {NAMES[c]}": v for c, v in r["scores"].items()}, name="model score"))
+        st.bar_chart(pd.Series({f"{c} {NAMES[c]}": v for c, v in r["scores"].items() if c in CODES},
+                               name="model score"))
+        if "jpeg_quality_est" in r["features"]:  # D11 is a calibrated rule, not a model probability
+            q = r["features"]["jpeg_quality_est"]
+            st.caption(f"D11 JPEG: estimated quality {'unknown (no usable blocks)' if q != q else f'{q:.0f}'}, "
+                       f"blockiness {r['features']['jpeg_blockiness']:.2f}")
     with tabs[4]:
         verdict_badge(r["final"])
         if r["fixed"] is not None:

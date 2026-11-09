@@ -28,6 +28,7 @@ STEPS: list[tuple[str, list[str], bool, bool]] = [
     ("Phase 4  decision layer (C1, C3)", [PY, "scripts/eval_decision.py"], True, True),
     ("Phase 5  mask-confidence calibration", [PY, "scripts/calibrate_mask_confidence.py", "--workers", "6"], False, False),
     ("Phase 5  restoration (C4, C6, loop)", [PY, "scripts/eval_restoration.py", "--workers", "6"], True, True),
+    ("COULD    D11 JPEG artefacts (detectors, deblocking)", [PY, "scripts/eval_jpeg.py", "--workers", "6"], True, True),
     ("Phase 6  demo samples", [PY, "scripts/make_samples.py"], False, False),
     ("Phase 7  runtime benchmark", [PY, "scripts/benchmark_runtime.py"], True, True),
     ("Phase 7  severity curves, failure gallery, gap", [PY, "scripts/make_figures.py"], False, False),
