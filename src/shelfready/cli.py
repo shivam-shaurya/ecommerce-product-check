@@ -74,7 +74,7 @@ def cmd_inspect(args) -> int:
     counts = {}
     for r in rows:
         counts[r["verdict"]] = counts.get(r["verdict"], 0) + 1
-    print(f"{len(rows)} image(s) → {out / 'summary.csv'}  {counts}")
+    print(f"{len(rows)} image(s) -> {out / 'summary.csv'}  {counts}")
     return 0
 
 
