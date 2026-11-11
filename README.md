@@ -29,7 +29,12 @@ pytest -q
 - **Inspect images:** `python -m shelfready inspect data/samples --profile strict_white_bg --fix --out out/`. This writes `out/<image>/report.json`, `panel.png`, `evidence/*.png` and `fixed.png`, plus `out/summary.csv`.
   - The first inspection needs the trained models. A fresh clone gets them from `python scripts/run_all.py --quick` (or the full run).
 - **HTTP API:** `python -m shelfready serve`, then open http://127.0.0.1:8000/docs. `POST /inspect` (multipart `file`, query `profile`, `fix`, `include_images`) returns the same report card as the CLI.
-- **Demo app:** `streamlit run app/streamlit_app.py`. Pages: stage-by-stage inspection, profile comparison, batch processing and holdout labelling.
+- **Demo app:** `streamlit run app/streamlit_app.py`. Pages:
+  - **Seller upload:** the real-world use case. Check a batch of photos before listing and download the listing-ready images.
+  - **Pipeline walkthrough:** every intermediate image of all 8 DIP stages, including each fix step.
+  - **Compare profiles.**
+  - **Results dashboard.**
+  - **Holdout labelling.**
 - **Reproduce everything:** `python scripts/run_all.py` (full run, about 1.5–2 h on a laptop CPU, about 1.3 GB download).
 - **Quick check:** `python scripts/run_all.py --quick` (30-source subset; writes to `results/quick/`, so the committed full results are not overwritten).
 

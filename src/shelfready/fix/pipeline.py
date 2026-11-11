@@ -31,8 +31,10 @@ from shelfready.fix.white_balance import white_patch_background
 from shelfready.inspect import Inspection, inspect, jpeg_rule, load_bundle
 
 
-def apply_fixes(ins: Inspection, profile: dict, bundle: dict | None = None) -> tuple[np.ndarray, list[str]]:
-    """Apply the fixes for every fixable violation, in the order above. Returns (fixed RGB, fixes applied)."""
+def apply_fixes(ins: Inspection, profile: dict, bundle: dict | None = None,
+                trace: list | None = None) -> tuple[np.ndarray, list[str]]:
+    """Apply the fixes for every fixable violation, in the order above. Returns (fixed RGB, fixes applied).
+    If `trace` is a list, (step name, image after that step) is appended after every step (for the demo)."""
     cfg = load_config()["fix"]
     bundle = bundle or load_bundle()
     tg = bundle["targets"]
@@ -41,58 +43,67 @@ def apply_fixes(ins: Inspection, profile: dict, bundle: dict | None = None) -> t
     rgb, mask = ins.wi.rgb.copy(), ins.mask.copy()
     bg = ins.artefacts["regions"].background
     applied = []
+
+    def done(name: str) -> None:
+        applied.append(name)
+        if trace is not None:
+            trace.append((name, rgb.copy()))
+
     if "D11" in todo:
         method = jpeg_rule()["deblock_method"]
         if ins.wi.scale < 1.0 and method.startswith("grid"):
             method = "bilateral"  # the working copy was resized: the 8×8 grid no longer lines up
         rgb = deblock(rgb, method, int(f["jpeg_phase_x"]), int(f["jpeg_phase_y"]))
-        applied.append(f"deblock_{method}")
+        done(f"deblock_{method}")
     if "D10" in todo:
         w = int(round(f["border_width_mean"])) + 2
         rgb[:w], rgb[-w:], rgb[:, :w], rgb[:, -w:] = 255, 255, 255, 255
         mask[:w], mask[-w:], mask[:, :w], mask[:, -w:] = 0, 0, 0, 0
         bg = bg.copy()
         bg[:w], bg[-w:], bg[:, :w], bg[:, -w:] = True, True, True, True
-        applied.append("border_removal")
+        done("border_removal")
     if "D05" in todo:
         rgb = white_patch_background(rgb, bg)
-        applied.append("white_balance_background_reference")
+        done("white_balance_background_reference")
     if "D06" in todo:
         rgb = whiten_background(rgb, mask, cfg["bg_erode_px"], cfg["bg_feather_sigma"])
-        applied.append("background_whitening")
+        done("background_whitening")
     if "D03" in todo:
         rgb = gamma_correct(rgb, mask, tg["exp_p95_product"], tg["exp_p5_product"])
-        applied.append("gamma_exposure")
+        done("gamma_exposure")
     if "D04" in todo:
         rgb = contrast_stretch(rgb, mask, tg["con_p5_95_product"])
-        applied.append("contrast_stretch")
+        done("contrast_stretch")
     if "D02" in todo:
         rgb, kind = auto_denoise(rgb, f["noise_sigma_bg"], f["noise_impulse_bg"])
-        applied.append(f"denoise_{kind}")
+        done(f"denoise_{kind}")
     if "D01" in todo:
         amt = max(amount_from_deficit(f["sharp_lapvar_edge"], tg["sharp_lapvar_edge"]), 0.8)
         rgb = unsharp_mask(rgb, amt)
-        applied.append("unsharp_mask")
+        done("unsharp_mask")
     if "D07" in todo:
         rgb, mask = reframe(rgb, mask, max(rgb.shape[:2]), cfg["reframe_fill"])
-        applied.append("reframe")
+        done("reframe")
     if "D08" in todo:
         target = profile["resolution"]["min_longest_side"]
         target = max(target, 1024)
         rgb = upscale(rgb, target, cfg["upscale_method"])
-        applied.append(f"upscale_{cfg['upscale_method']} (upscaled — limited detail)")
+        done(f"upscale_{cfg['upscale_method']} (upscaled — limited detail)")
     return rgb, applied
 
 
-def inspect_fix_verify(rgb_original: np.ndarray, profile: dict, do_fix: bool = True) -> dict:
-    """Inspect; if AUTO_FIX, fix and re-inspect. Final verdict: PASS, AUTO_FIXED or REJECT."""
+def inspect_fix_verify(rgb_original: np.ndarray, profile: dict, do_fix: bool = True, trace: bool = False) -> dict:
+    """Inspect; if AUTO_FIX, fix and re-inspect. Final verdict: PASS, AUTO_FIXED or REJECT.
+    trace=True also returns "fix_trace": [(step name, image after the step), ...] for the demo."""
     bundle = load_bundle()
     first = inspect(rgb_original, profile, bundle)
-    out = {"first": first, "fixed_rgb": None, "fixes_applied": [], "second": None, "final_verdict": first.verdict}
+    out = {"first": first, "fixed_rgb": None, "fixes_applied": [], "second": None, "final_verdict": first.verdict,
+           "fix_trace": []}
     if first.verdict != "AUTO_FIX" or not do_fix:
         return out
-    fixed, applied = apply_fixes(first, profile, bundle)
+    steps: list | None = [] if trace else None
+    fixed, applied = apply_fixes(first, profile, bundle, steps)
     second = inspect(fixed, profile, bundle)
-    out.update(fixed_rgb=fixed, fixes_applied=applied, second=second,
+    out.update(fixed_rgb=fixed, fixes_applied=applied, second=second, fix_trace=steps or [],
                final_verdict="AUTO_FIXED" if second.verdict == "PASS" else "REJECT")
     return out

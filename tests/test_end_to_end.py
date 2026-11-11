@@ -34,3 +34,14 @@ def test_profiles_give_different_verdicts_for_offwhite_background():
     v = {p: inspect_fix_verify(img, load_profile(p), do_fix=False)["first"].verdict
          for p in ("strict_white_bg", "secondary_lifestyle")}
     assert v["secondary_lifestyle"] == "PASS"  # background not checked for lifestyle images
+
+
+@pytest.mark.skipif(not (MODEL.exists() and (PROJECT_ROOT / "data/samples/noise.jpg").exists()), reason="needs trained models + samples")
+def test_fix_trace_records_every_step_for_the_demo():
+    from shelfready.config import load_profile
+    from shelfready.fix.pipeline import inspect_fix_verify
+    from shelfready.io import read_image
+    r = inspect_fix_verify(read_image(PROJECT_ROOT / "data/samples/noise.jpg"), load_profile("strict_white_bg"), trace=True)
+    assert r["first"].verdict == "AUTO_FIX"
+    assert [name for name, _ in r["fix_trace"]] == r["fixes_applied"]
+    assert (r["fix_trace"][-1][1] == r["fixed_rgb"]).all()

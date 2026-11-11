@@ -289,9 +289,30 @@ Results: Results snapshot and `reports/figures/measure_validation.png`.
 - **Report card:** `report.json` (the brief's §8.6 schema plus segmentation info), `evidence/*.png`, `mask.png`, `fixed.png`, and a one-page `panel.png` (original | mask | evidence per violation | fixed | verdict and seller messages).
 - **CLI:** `python -m shelfready inspect <file|folder> --profile strict_white_bg --fix --out out/` writes one report card per image plus `out/summary.csv`. Ten demo images are in `data/samples/`.
 - **Streamlit demo:** `streamlit run app/streamlit_app.py`. Pages:
-  - **Inspect:** tabs for colour spaces → segmentation steps (ΔE map, threshold, morphology, U²-Net saliency, hybrid mask) → evidence → verdict → fix and re-verify → all features.
-  - **Compare profiles:** the same image under all three profiles.
-  - **Batch:** images or a zip, with a CSV download.
+  - **Seller upload (the real-world use case):**
+    - What happens: a seller uploads photos, or a .zip, before listing. Each photo is inspected, fixed when allowed, and re-inspected.
+    - What the seller sees:
+      - counts of photos ready to list, fixed automatically, and needing a new photo;
+      - for each photo, the evidence image and a plain-language instruction;
+      - a download of the listing-ready images (originals that passed plus fixed copies) and a `summary.csv`.
+    - Ten demo photos are built in (`data/samples/`).
+  - **Pipeline walkthrough:** one image through all 8 stages, with every intermediate image visible.
+    1. **Preprocess:** working copy, Lab/HSV/gray channels, L\* histogram.
+    2. **Segment:**
+       - S1 steps: ΔE map → threshold → opening/closing → components → filled mask;
+       - U²-Net saliency and mask;
+       - the S1/S3 agreement and the mask confidence.
+    3. **Regions:** product, edge band and background overlay, plus which check uses which region.
+    4. **Measure:**
+       - each check's product-aware value next to its whole-image value and the clean-catalogue range;
+       - the operator responses: |Laplacian|, the FFT spectrum, the Immerkær residual, ΔE from white;
+       - all evidence maps.
+    5. **Decide:** model scores against the validation threshold, the profile's checks, the violations.
+    6. **Fix:** the image after **each** fix step, in order, with the DIP concept. This uses the new `trace=True` option of `inspect_fix_verify`.
+    7. **Re-verify:** before/after, the measured values before and after the fix, and the download of the fixed image.
+    8. **Report card:** the same JSON as the CLI and the API.
+  - **Compare profiles:** the same image under all three profiles, side by side.
+  - **Results dashboard:** headline numbers, decision/segmentation/fix tables and key figures, all read live from `results/*.json`.
   - **Label real holdout:** sliders per defect; saves to `data/manifests/real_holdout.csv`.
 
 ### 4.15 Evaluation and failure analysis — `scripts/make_figures.py`, `benchmark_runtime.py` (Phase 7)
@@ -659,6 +680,18 @@ Mask confidence vs true IoU:
 38. **Q: Why don't you deblock and pass the image?** A: I measured five deblocking filters against the image before compression. The best gained about half a dB at quality 30 and nothing at lower qualities. Quantisation removed the detail, and smoothing can't bring it back, so the honest answer is "upload the original".
 
 ## 10. Change log
+### 2026-11-12 — Demo rebuilt around the real-world use case and a visible pipeline
+- **What changed:**
+  - `app/streamlit_app.py` was rebuilt. There is a new **Seller upload** page: batch check, plain-language results, and a download of listing-ready images plus a summary.
+  - A new **Pipeline walkthrough** page shows every intermediate image of all 8 stages, including each fix step.
+  - The **Compare profiles** page now works with the demo photos as well as uploads.
+  - A new in-app **Results dashboard** page.
+  - `fix/pipeline.py`: `apply_fixes(..., trace=)` and `inspect_fix_verify(..., trace=True)` return the image after every fix step. Default behaviour is unchanged.
+  - `cli.py`: ASCII arrow in the summary line, which crashed on cp1252 consoles when output was redirected.
+  - New test `test_fix_trace_records_every_step_for_the_demo`.
+- **Why:** the demo has to show each DIP stage and a real use case that solves the problem statement (PROJECT_BRIEF §10, Streamlit demo).
+- **How to verify:** `pytest -q` (117 pass); `streamlit run app/streamlit_app.py`, then open each page.
+
 ### 2026-11-09 — COULD tier: D11 JPEG artefacts + HTTP API
 - **What changed:**
   - `src/shelfready/measure/jpeg.py`: a blockiness ratio plus a DCT-domain JPEG quality estimate, with an evidence map.
