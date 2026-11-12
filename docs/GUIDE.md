@@ -680,6 +680,10 @@ Mask confidence vs true IoU:
 38. **Q: Why don't you deblock and pass the image?** A: I measured five deblocking filters against the image before compression. The best gained about half a dB at quality 30 and nothing at lower qualities. Quantisation removed the detail, and smoothing can't bring it back, so the honest answer is "upload the original".
 
 ## 10. Change log
+### 2026-11-12 — Demo script as a PDF
+- **What:** a detailed presenter PDF, `docs/DEMO_SCRIPT.pdf` (19 pages), built from `submission/src/demo_script.html` by `submission/tools/build_demo_script.py`. It has a roadmap with timings, the setup procedure, and SAY/DO/DIP/IF-ASKED blocks for each stage, including the operator formulas (ΔE, morphology, Canny, Immerkær, von Kries, unsharp mask, PSNR). It ends with a Q&A doubt clinic, failure recovery and a one-page cheat sheet.
+- **Why:** the user asked for a printable step-by-step script focused on DIP.
+- **Verify:** `python submission/tools/build_demo_script.py` rebuilds the PDF. No code or results changed.
 ### 2026-11-12 — Presenter demo script
 - **What changed:** added `docs/DEMO_SCRIPT.md`: talk track, a tab-by-tab walkthrough of the DIP pipeline with likely questions, and backup plans.
 - **Why:** a final presentation with live questions.

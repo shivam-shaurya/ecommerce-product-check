@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>ShelfReady — Presentation &amp; Demo Script</title>
+<style>
+@page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+* { box-sizing: border-box; }
+body { font-family: "Segoe UI", Calibri, Arial, sans-serif; font-size: 10.4pt; line-height: 1.42; color: #1d2330; margin: 0; }
+h1 { font-size: 24pt; margin: 0 0 4px; color: #123a6b; }
+h2 { font-size: 14.5pt; color: #fff; background: #123a6b; padding: 5px 10px; margin: 18px 0 8px; border-radius: 4px; page-break-after: avoid; }
+h3 { font-size: 11.8pt; color: #123a6b; border-bottom: 1.5px solid #c9d6e8; padding-bottom: 2px; margin: 14px 0 6px; page-break-after: avoid; }
+h4 { font-size: 10.6pt; margin: 10px 0 4px; color: #333; page-break-after: avoid; }
+p { margin: 4px 0 6px; }
+ul, ol { margin: 3px 0 6px 0; padding-left: 20px; }
+li { margin: 2px 0; }
+code { font-family: Consolas, monospace; font-size: 9.3pt; background: #eef2f7; padding: 0 3px; border-radius: 3px; }
+pre { font-family: Consolas, monospace; font-size: 9.2pt; background: #1f2633; color: #e8eef7; padding: 7px 10px; border-radius: 4px; margin: 4px 0 8px; white-space: pre-wrap; }
+table { border-collapse: collapse; width: 100%; margin: 5px 0 9px; font-size: 9.4pt; page-break-inside: avoid; }
+th { background: #e3eaf4; text-align: left; }
+th, td { border: 1px solid #c4cfdd; padding: 3px 6px; vertical-align: top; }
+.box { border-radius: 4px; padding: 6px 10px; margin: 6px 0 8px; page-break-inside: avoid; }
+.say { background: #f2f7ff; border-left: 4px solid #2f6fd0; }
+.do { background: #f3faf2; border-left: 4px solid #2e9a4a; }
+.dip { background: #fff8ec; border-left: 4px solid #d98a00; }
+.ask { background: #f8f2fb; border-left: 4px solid #8a4bb3; }
+.warn { background: #fff0f0; border-left: 4px solid #c83a3a; }
+.tag { display: inline-block; font-size: 8.3pt; font-weight: 700; letter-spacing: .5px; padding: 0 6px; border-radius: 3px; color: #fff; margin-right: 6px; }
+.t-say { background: #2f6fd0; } .t-do { background: #2e9a4a; } .t-dip { background: #d98a00; } .t-ask { background: #8a4bb3; } .t-warn { background: #c83a3a; }
+.q { font-weight: 700; margin-top: 4px; }
+.a { margin: 0 0 5px 12px; }
+figure { margin: 6px 0 10px; text-align: center; page-break-inside: avoid; }
+figure img { max-width: 100%; max-height: 92mm; border: 1px solid #d3dbe6; }
+figcaption { font-size: 8.8pt; color: #555; margin-top: 2px; }
+.cover { text-align: left; padding-top: 30mm; page-break-after: always; }
+.cover .sub { font-size: 13pt; color: #444; margin-bottom: 22px; }
+.cover table { width: 80%; font-size: 10.5pt; }
+.pb { page-break-before: always; }
+.small { font-size: 9pt; color: #555; }
+.two { display: flex; gap: 10px; } .two > div { flex: 1; }
+.formula { font-family: "Cambria Math", Cambria, serif; font-size: 10.5pt; background: #fffdf6; padding: 2px 6px; display: inline-block; }
+</style></head>
+<body>
+
+<!-- ============================== COVER ============================== -->
+<div class="cover">
+  <h1>ShelfReady</h1>
+  <div class="sub">Presentation &amp; live-demo script, with a focus on the DIP pipeline and preprocessing<br>
+  Automated quality and compliance inspection of e-commerce product photos</div>
+  <table>
+    <tr><th>Presenter</th><td>Shivam Shaurya · Roll 23CS2039</td></tr>
+    <tr><th>Institute</th><td>Rajiv Gandhi Institute of Petroleum Technology</td></tr>
+    <tr><th>Course</th><td>Digital Image Processing: project HSR-AIML-056</td></tr>
+    <tr><th>Length</th><td>About 15 minutes of talk and demo, plus questions</td></tr>
+  </table>
+  <h3 style="margin-top:22px">How to use this script</h3>
+  <div class="box say"><span class="tag t-say">SAY</span>Words to speak. Read them aloud once while rehearsing, then speak in your own words.</div>
+  <div class="box do"><span class="tag t-do">DO</span>What to click or show on screen, in order.</div>
+  <div class="box dip"><span class="tag t-dip">DIP</span>The image-processing concept behind the step: the operator, its formula, and why it is used. This is what the instructor is grading, so know these boxes well.</div>
+  <div class="box ask"><span class="tag t-ask">IF ASKED</span>Questions likely at that moment, with short answers you can give confidently.</div>
+  <div class="box warn"><span class="tag t-warn">CAUTION</span>Traps to avoid during the live demo.</div>
+  <p class="small">All numbers come from the project's own results files (<code>results/*.json</code>) and match the README, the IEEE paper and the slides. Don't round them differently or quote any other numbers.</p>
+</div>
+
+<!-- ============================== ROADMAP ============================== -->
+<h2>Roadmap: the talk at a glance</h2>
+<table>
+<tr><th>#</th><th>Segment</th><th>Time</th><th>On screen</th><th>Goal: what the instructor should understand</th></tr>
+<tr><td>0</td><td>Setup (before the session)</td><td>10 min early</td><td>Terminal, app</td><td>Nothing fails live</td></tr>
+<tr><td>1</td><td>Opening</td><td>0:30</td><td>Title slide</td><td>What ShelfReady is, in one sentence</td></tr>
+<tr><td>2</td><td>Problem statement</td><td>1:00</td><td>Problem slide</td><td>Marketplace photo rules; why sellers break them; why manual review fails</td></tr>
+<tr><td>3</td><td>Initial approach and why it changed</td><td>1:30</td><td>Slides</td><td>Whole-image measures fail → "segment first, then measure"</td></tr>
+<tr><td>4</td><td>Architecture</td><td>2:00</td><td>Flowchart</td><td>Six stages, each one visible DIP</td></tr>
+<tr><td>5</td><td><b>Live DIP pipeline (core)</b></td><td>6:00</td><td>App → Pipeline walkthrough</td><td>Every preprocessing and processing step, with intermediate images</td></tr>
+<tr><td>6</td><td>Real-world use case</td><td>1:30</td><td>App → Seller upload</td><td>How it solves the problem for a seller</td></tr>
+<tr><td>7</td><td>Policy as config</td><td>0:45</td><td>App → Compare profiles</td><td>Same photo, different marketplace rules</td></tr>
+<tr><td>8</td><td>Results</td><td>1:00</td><td>App → Results dashboard</td><td>Measured evidence on a held-out test set</td></tr>
+<tr><td>9</td><td>Limitations and closing</td><td>1:00</td><td>Slide</td><td>Honest limits, summary</td></tr>
+<tr><td>10</td><td>Questions</td><td>open</td><td>Part C of this script</td><td>Clear doubts</td></tr>
+</table>
+
+<div class="box say"><span class="tag t-say">THE ONE IDEA TO REPEAT</span>
+"<b>Segment first, then measure.</b> Find the product, split the photo into product, edge band and background, and measure each quality property on the region where it makes sense. Then fix it with classical DIP, and inspect again to prove the fix worked." If the instructor remembers only one sentence, it should be this one.</div>
+
+<!-- ============================== PART A ============================== -->
+<h2>Part A · Setup: 10 minutes before you start</h2>
+<div class="box do"><span class="tag t-do">DO</span>
+<ol>
+<li>Open PowerShell in the project folder <code>DIP project</code> and run:
+<pre>.venv\Scripts\Activate.ps1
+streamlit run app/streamlit_app.py</pre>
+The browser opens at <code>http://localhost:8501</code>. Keep the terminal open; closing it stops the app.</li>
+<li><b>Warm up every page once</b> from the left sidebar. The first inspection loads the models and takes about 5 s; after that pages are cached and instant.
+  <ul><li><b>Seller upload</b>: keep "Use the 10 demo photos" on and wait for all 10 results.</li>
+  <li><b>Pipeline walkthrough</b>: demo photo <code>offwhite_bg.jpg</code>, profile <code>strict_white_bg</code>. Click through all 8 tabs.</li>
+  <li><b>Compare profiles</b>: <code>offwhite_bg.jpg</code>, then <code>coloured_bg.jpg</code>.</li>
+  <li><b>Results dashboard</b>: open it once.</li></ul></li>
+<li>Open the slides <code>submission/build/slides.pptx</code> (or <code>slides.pdf</code>) and the IEEE paper PDF in other windows. Switch between them with Alt+Tab.</li>
+<li><b>Backup if the app fails:</b> open the folder <code>out/demo/</code>. Every demo photo has a ready report card <code>panel.png</code>, its <code>evidence/</code> maps, <code>fixed.png</code> and <code>report.json</code>. To recreate them: <code>python -m shelfready inspect data/samples --fix --out out/demo</code>.</li>
+<li>Set the browser zoom to 90–100% so a whole tab fits on the projector.</li>
+</ol></div>
+
+<h3>Know your demo photos</h3>
+<p>These are their real verdicts under the strict main-image profile. Use the left column to choose what to show.</p>
+<table>
+<tr><th>Photo</th><th>Verdict (strict profile)</th><th>Use it to show</th></tr>
+<tr><td><code>offwhite_bg.jpg</code></td><td>AUTO_FIXED: BG-01, background whitened</td><td><b>Main walkthrough image</b>; every stage looks clean</td></tr>
+<tr><td><code>colour_cast.jpg</code></td><td>AUTO_FIXED: CLR-CAST, white balance</td><td>Colour constancy / white balance</td></tr>
+<tr><td><code>noise.jpg</code></td><td>AUTO_FIXED: QLT-NOISE, denoise</td><td>Noise estimation and denoising</td></tr>
+<tr><td><code>small_product.jpg</code></td><td>AUTO_FIXED: FRM-01, reframe</td><td>Geometry: bounding box, crop, resize</td></tr>
+<tr><td><code>border.jpg</code></td><td>AUTO_FIXED: CNT-BORDER, border painted white</td><td>Border detection</td></tr>
+<tr><td><code>coloured_bg.jpg</code></td><td>REJECT: mask not confident enough to whiten</td><td>Safety: reject rather than make a bad fix</td></tr>
+<tr><td><code>real_photo_finegrain_MIT.jpg</code></td><td>REJECT</td><td>A real cluttered photo</td></tr>
+<tr><td><code>clean.jpg</code></td><td>PASS</td><td>A good photo passes untouched</td></tr>
+<tr><td><code>text.jpg</code>, <code>low_contrast.jpg</code></td><td>PASS: <b>these are misses</b></td><td>Never use them as success examples (see Part D)</td></tr>
+</table>
+
+<!-- ============================== PART B ============================== -->
+<h2 class="pb">Part B · The script</h2>
+
+<h3>1. Opening (30 s)</h3>
+<div class="box do"><span class="tag t-do">DO</span>Title slide.</div>
+<div class="box say"><span class="tag t-say">SAY</span>"Good morning. My project is <b>ShelfReady</b>, an automated quality and compliance inspector for e-commerce product photos, built on classical digital image processing. It finds the product in the photo, measures image quality on the correct part of the image, and decides PASS, AUTO-FIX or REJECT according to a marketplace's rules. It shows pixel-level evidence for every decision, repairs what it safely can, and then inspects the repaired image again to prove the repair worked. I'll explain the problem, my first approach and why it changed, then the architecture, and then show every stage of the pipeline live."</div>
+
+<h3>2. Problem statement (1 min)</h3>
+<div class="box do"><span class="tag t-do">DO</span>The problem slide with sample defective photos (coloured background, tiny product, text overlay).</div>
+<div class="box say"><span class="tag t-say">SAY</span>
+<ul>
+<li>"Online marketplaces have strict rules for the main product photo: a pure white background, the product filling most of the frame, sharp focus, correct exposure and colour, enough resolution, and no text, watermark or border."</li>
+<li>"Small sellers shoot on phones and break these rules all the time. Here you can see a coloured background, a product that is far too small, and a promotional text overlay."</li>
+<li>"Today these photos are checked by people, which is slow and inconsistent. When a photo is rejected, the seller is rarely told exactly what is wrong or how to fix it."</li>
+<li>"So my problem statement is: <b>automatically check a product photo against a marketplace's image rules, say which rule is broken and where in the image, and fix it automatically when that is safe.</b>"</li>
+</ul></div>
+<div class="box ask"><span class="tag t-ask">IF ASKED</span>
+<p class="q">Why is this a DIP problem and not just classification?</p><p class="a">"Every rule is a measurable image property: whiteness is colour distance, focus is high-frequency energy, noise is a residual after filtering, framing is mask geometry. DIP measures those directly and explains them with evidence images. A classifier would only say 'bad' without saying why."</p>
+<p class="q">Are these real marketplace rules?</p><p class="a">"The profiles are illustrative, modelled on publicly available seller guidelines. They are not the official rules of any marketplace, and that is stated in the app and the paper."</p></div>
+
+<h3>3. Initial approach, and why it changed (1.5 min)</h3>
+<p>Tell this as a short story. It shows the design came from evidence, not guesswork.</p>
+<div class="box say"><span class="tag t-say">SAY</span>
+<ol>
+<li>"<b>My first approach was whole-image quality measures</b>, the standard no-reference measures: variance of the Laplacian for blur, mean brightness for exposure, average colour for colour cast, computed over the whole photo."</li>
+<li>"<b>That fails on product photos for a simple reason: most of the image is the white canvas.</b> The canvas dominates every whole-image statistic. A red product looks like a red colour cast. A big white background makes a blurred product look sharp enough on average. And a whole-image score can't say <i>which</i> rule is broken or <i>where</i>."</li>
+<li>"So the key idea became <b>segment first, then measure</b>. Find the product, split the image into product, background and a thin edge band, and measure each property where it makes sense: sharpness at the product's edges; noise and colour cast on the background, which should be flat white; framing from the product's bounding box."</li>
+<li>"I tested this directly; it is comparison C1 in my report. With the same rules, changing only <i>where</i> they are measured, macro-F1 improved from <b>0.502 to 0.579</b>. The same machine-learning model improved from <b>0.709 to 0.770</b>."</li>
+</ol></div>
+<div class="box dip"><span class="tag t-dip">DIP</span>Other changes made because of measured evidence. Mention one or two.
+<ul>
+<li><b>Background reference:</b> segmentation first measured colour distance from <i>pure white</i>. Measuring it from the colour estimated <i>at the image border</i> also works on coloured backgrounds, and won on both validation and test.</li>
+<li><b>Threshold:</b> Otsu's automatic threshold was replaced by a small fixed ΔE threshold. On products with dark and light parts, Otsu often split <i>inside</i> the product.</li>
+<li><b>Fix order:</b> white balance was moved <i>before</i> background whitening, because whitening destroys the white reference that white balance needs.</li>
+</ul></div>
+
+<h3>4. Architecture (2 min)</h3>
+<div class="box do"><span class="tag t-do">DO</span>The flowchart slide (the figure below).</div>
+<figure><img src="{{file:build/fig_flowchart.png}}"><figcaption>ShelfReady pipeline: preprocess → segment → regions/measure → decide → fix → re-verify → report.</figcaption></figure>
+<div class="box say"><span class="tag t-say">SAY</span>"The pipeline has six stages, and every stage is classical DIP that you can see."</div>
+<table>
+<tr><th>#</th><th>Stage</th><th>What happens</th><th>Main DIP concepts</th><th>Code</th></tr>
+<tr><td>1</td><td>Preprocess</td><td>Working copy, longest side at most 1024 px; Lab, HSV and grayscale versions</td><td>Resampling, anti-aliasing, colour spaces</td><td><code>io.py</code>, <code>colorspace.py</code></td></tr>
+<tr><td>2</td><td>Segment</td><td>Classical S1 + U²-Net S3 → hybrid mask with a confidence score</td><td>ΔE, thresholding, morphology, Canny, connected components, hole filling</td><td><code>segment/</code></td></tr>
+<tr><td>3</td><td>Measure</td><td>Product / edge band / background regions; 11 checks, 75 measurements</td><td>Erosion/dilation, Laplacian, FFT, Immerkær noise, histograms, DCT</td><td><code>measure/</code></td></tr>
+<tr><td>4</td><td>Decide</td><td>Model scores + the marketplace's YAML profile → PASS / AUTO-FIX / REJECT</td><td>Features → classifier, thresholds tuned on validation data</td><td><code>decide/</code>, <code>configs/profiles/</code></td></tr>
+<tr><td>5</td><td>Fix + re-verify</td><td>Ordered classical fixes, then the <b>whole inspection again</b></td><td>White balance, compositing, gamma, median/NLM, unsharp mask, Lanczos</td><td><code>fix/</code></td></tr>
+<tr><td>6</td><td>Report</td><td>JSON report card + evidence images; CLI, web demo, HTTP API</td><td>Visualisation of evidence</td><td><code>report/</code>, <code>app/</code>, <code>api.py</code></td></tr>
+</table>
+<div class="box say"><span class="tag t-say">SAY</span>"Three design rules hold everywhere. One: every threshold is chosen on validation data, and every result is reported on a separate test set. Two: the marketplace rules live in YAML files, not in code. Three: nothing is called fixed until it passes a second inspection."<br><br>
+"<b>The data:</b> clean product photos from the Amazon Berkeley Objects dataset, 900 downloaded and 400 kept after curation. Ten defect types at three severities were added synthetically, so every label and the clean original are known exactly. That gives 2,400 images, split by product so no product appears in both training and test. And 103 real photos with hand-drawn masks to test segmentation on real data."</div>
+
+<!-- ---------- LIVE DEMO ---------- -->
+<h2 class="pb">5 · Live demo, part A: the DIP pipeline, stage by stage (6 min, the core)</h2>
+<div class="box do"><span class="tag t-do">DO</span>Sidebar → <b>Pipeline walkthrough</b> → demo photo <code>offwhite_bg.jpg</code> → profile <code>strict_white_bg</code>. Point at the stage-timing line at the top.</div>
+<div class="box say"><span class="tag t-say">SAY</span>"This page takes one photo through every stage and shows every intermediate image. This photo looks fine to a person, but its background is slightly off-white, which breaks the strict white-background rule. Segmentation, measurement and decision together take about a second on a laptop CPU."</div>
+
+<h3>Tab 1 · Preprocess: the foundation (spend time here)</h3>
+<div class="box do"><span class="tag t-do">DO</span>Show the working copy, then the L*, a*, b* channels, HSV saturation, grayscale, and finally the L* histogram.</div>
+<div class="box say"><span class="tag t-say">SAY</span>
+<ul>
+<li><b>Working copy:</b> "Step one makes a working copy whose longest side is at most 1024 pixels. I shrink with <i>area interpolation</i>, which averages the source pixels, so there is no aliasing. I never enlarge at this stage. A fixed scale makes measurements like sharpness comparable between photos, and keeps the runtime predictable."</li>
+<li><b>The original is kept:</b> "The original pixels are kept untouched, because two checks need them: resolution, and the JPEG-compression check, which needs the original 8×8 block grid."</li>
+<li><b>Lab:</b> "Step two is colour-space conversion. In CIE Lab, L* is lightness and a* and b* are the colour axes. The Euclidean distance between two Lab colours, ΔE, roughly matches how different they look to a person. So 'how far is this pixel from white' becomes one meaningful number."</li>
+<li><b>a* and b*:</b> "On a neutral background a* and b* are close to zero, so a colour cast shows up directly as a shift in a* or b*."</li>
+<li><b>HSV and grayscale:</b> "HSV saturation helps describe colour. Grayscale is the input for sharpness, noise and text."</li>
+<li><b>Histogram:</b> "This L* histogram explains why my first approach failed. The tall peak at the right is the white canvas. Any whole-image statistic is dominated by it."</li>
+</ul></div>
+<div class="box dip"><span class="tag t-dip">DIP</span>
+<ul>
+<li><b>Area interpolation</b> (<code>cv2.INTER_AREA</code>): every destination pixel is the mean of the source pixels it covers. That is a box low-pass filter followed by sampling, which suppresses aliasing (Nyquist: remove frequencies above the new sampling limit before you downsample).</li>
+<li><b>CIE76 colour difference:</b> <span class="formula">ΔE = √((L₁−L₂)² + (a₁−a₂)² + (b₁−b₂)²)</span>. About 2.3 is a just-noticeable difference. Distance from white uses L = 100, a = b = 0.</li>
+<li><b>Why no denoising or histogram equalisation here:</b> preprocessing must not change what is being measured. Filtering is applied only in the fix stage, and only when a defect has been found.</li>
+</ul></div>
+<div class="box ask"><span class="tag t-ask">IF ASKED</span>
+<p class="q">Why not work in RGB?</p><p class="a">"In RGB, brightness and colour are mixed in all three channels, and Euclidean distance doesn't match perceived difference. In Lab, lightness is separate and distances are roughly perceptual."</p>
+<p class="q">Why area interpolation and not bilinear?</p><p class="a">"When shrinking, bilinear only looks at a 2×2 neighbourhood, so fine patterns alias. Area averaging uses every source pixel, so it acts as a built-in low-pass filter."</p>
+<p class="q">Doesn't resizing lose information?</p><p class="a">"Yes, which is why resolution and JPEG are measured on the original. Every other check only needs 1024 px, and a fixed scale makes the measurements comparable."</p>
+<p class="q">Why no noise removal or histogram equalisation in preprocessing?</p><p class="a">"Because noise, contrast and exposure are exactly what I'm measuring. Cleaning them up first would hide the defects."</p></div>
+
+<h3>Tab 2 · Segment: finding the product</h3>
+<div class="box do"><span class="tag t-do">DO</span>Top row: the five classical (S1) images, left to right. Then the bottom row: U²-Net saliency and the final hybrid mask.</div>
+<figure><img src="{{rootfile:reports/figures/seg_steps.png}}"><figcaption>Classical segmentation S1: ΔE map → threshold → open/close + Canny → largest components → filled mask.</figcaption></figure>
+<div class="box say"><span class="tag t-say">SAY: top row, left to right</span>
+<ol>
+<li><b>ΔE map:</b> "I estimate the background colour as the <i>median</i> Lab colour of a thin strip, 2% of the shorter side, along the image border. The median ignores the few product pixels that touch the border. Then I compute every pixel's ΔE from that colour. Bright means different from the background."</li>
+<li><b>Threshold:</b> "Pixels with ΔE above 5, clearly different from the background, become product candidates."</li>
+<li><b>Morphology + edges:</b> "<i>Opening</i> removes isolated specks of noise. <i>Closing</i> fills small gaps in the outline. I also add <i>Canny edges</i>: a white product on a white background has almost no colour difference, but it does have an edge."</li>
+<li><b>Connected components:</b> "Label the connected regions and keep the large ones. Small debris is dropped."</li>
+<li><b>Hole filling:</b> "Fill holes inside the product, for example its own white label, so the mask is solid."</li>
+</ol></div>
+<div class="box say"><span class="tag t-say">SAY: bottom row</span>
+<ul>
+<li>"The second segmenter is a small pretrained salient-object network, <b>U²-Net-p</b>, run with ONNX Runtime on CPU. I wrote its preprocessing myself: resize to 320×320 and normalise. I threshold its saliency map at 0.5 and clean up the result."</li>
+<li><b>Hybrid rule:</b> "If the two masks agree, overlap IoU at least 0.7, I keep the classical mask, because it is sharper on plain backgrounds. If they disagree, I take the network's mask, which copes better with textured backgrounds."</li>
+<li><b>Confidence:</b> "Their agreement also becomes a <b>confidence score</b>, together with penalties for masks touching the edge, fragmented masks and implausible masks. The background is only whitened automatically when confidence is at least 0.7. Below that, the photo is rejected, not badly fixed."</li>
+</ul></div>
+<div class="box dip"><span class="tag t-dip">DIP</span>
+<ul>
+<li><b>Erosion</b> <span class="formula">A ⊖ B</span>: a pixel stays only if the whole structuring element B fits inside the mask (shrinks it). <b>Dilation</b> <span class="formula">A ⊕ B</span>: a pixel turns on if B touches the mask (grows it).</li>
+<li><b>Opening</b> = erosion then dilation <span class="formula">(A ⊖ B) ⊕ B</span>: removes objects smaller than B. <b>Closing</b> = dilation then erosion: fills gaps smaller than B. Structuring element: an 11 px ellipse, chosen on validation data.</li>
+<li><b>Canny:</b> Gaussian smoothing → gradient magnitude and direction → non-maximum suppression → hysteresis with two thresholds (here 30 / 90).</li>
+<li><b>Connected-component labelling</b> groups touching foreground pixels into objects. <b>Hole filling</b> flood-fills the background from the border; anything not reached is a hole and is set to foreground.</li>
+<li><b>IoU</b> = |A ∩ B| / |A ∪ B|, which is 1 for a perfect match.</li>
+</ul></div>
+<div class="box ask"><span class="tag t-ask">IF ASKED</span>
+<p class="q">Why opening before closing?</p><p class="a">"Opening first removes the specks. If closing came first, it could join specks to the product, and they would never be removed."</p>
+<p class="q">Why a fixed threshold and not Otsu?</p><p class="a">"Otsu splits the histogram into the two most separated groups. For a product with dark and light parts, the biggest split is often <i>inside</i> the product, not between product and background. A small fixed ΔE threshold relative to the background colour was better on validation data."</p>
+<p class="q">Why not use only the neural network?</p><p class="a">"On plain backgrounds, which most marketplace photos have, the classical method is more precise: IoU 0.98 on solid colours. The network is more robust on texture. And when two independent methods agree, the mask is very likely right, which gives a confidence score for free."</p>
+<p class="q">Did you try GrabCut?</p><p class="a">"Yes, it is implemented and compared as S2. It was good but much slower, so the hybrid uses the classical method and U²-Net."</p>
+<p class="q">How good is the segmentation?</p><p class="a">"Mean IoU is about 0.91 on synthetic composites, but about 0.58 on real cluttered photos. That is my biggest gap between synthetic and real data, and I report it openly."</p></div>
+
+<h3>Tab 3 · Regions: product-aware measurement (USP 1)</h3>
+<div class="box do"><span class="tag t-do">DO</span>Show the coloured overlay (blue = product, orange = edge band, green = background) and the table of which check uses which region.</div>
+<figure><img src="{{file:build/fig_regions.png}}" style="max-height:62mm"><figcaption>Product interior, edge band and background regions, derived from the mask by erosion and dilation.</figcaption></figure>
+<div class="box say"><span class="tag t-say">SAY</span>"This is my first USP, product-aware measurement. <i>Erosion</i> shrinks the mask to give the product interior; <i>dilation</i> grows it, and everything outside is a safe background. The ring between them, about 6 pixels wide, is the <b>edge band</b>. Each check runs where it makes sense: sharpness on the edge band, because focus is judged at edges; noise and colour cast on the background, which should be flat white; exposure and contrast on the product; framing from the mask's bounding box."</div>
+<div class="box ask"><span class="tag t-ask">IF ASKED</span><p class="q">Why not measure sharpness on the whole product?</p><p class="a">"A product's interior can be smooth by design, a plain mug for example, and a smooth surface has little high frequency even when it is perfectly in focus. Its outline always has an edge, so the edge band measures focus, not texture."</p></div>
+
+<h3>Tab 4 · Measure: 11 checks, 75 numbers, with evidence (USP 2)</h3>
+<div class="box do"><span class="tag t-do">DO</span>The measurement table (product-aware value, whole-image value, clean-catalogue range) → the four operator images → the evidence maps.</div>
+<div class="box say"><span class="tag t-say">SAY: operator images</span>
+<ul>
+<li><b>Laplacian:</b> "The second derivative. It is strong at sharp edges and fine texture. Blur removes exactly that, so the <i>variance</i> of the Laplacian drops."</li>
+<li><b>FFT:</b> "The log-magnitude Fourier spectrum. The centre is low frequency; energy further out is fine detail. A blurred image has a small, compact spectrum."</li>
+<li><b>Immerkær residual:</b> "A 3×3 kernel built from Laplacians that gives zero on smooth or planar image structure. What remains is mostly noise, so I can estimate the noise level σ without a clean reference image."</li>
+<li><b>ΔE from pure white:</b> "Used for background whiteness and framing."</li>
+</ul></div>
+<div class="box say"><span class="tag t-say">SAY: evidence maps</span>"This is my second USP: <b>evidence for every flag</b>. Each check produces an image a person can verify: a sharpness heatmap, an overlay of non-white background, clipped pixels, the bounding box with the fill percentage, text boxes, and the border band."</div>
+<figure><img src="{{rootfile:reports/figures/evidence_grid.png}}"><figcaption>Evidence maps: every flagged defect comes with an image showing where the problem is.</figcaption></figure>
+<div class="box dip"><span class="tag t-dip">DIP</span>The 11 checks and their operators.
+<table>
+<tr><th>ID</th><th>Check</th><th>Region</th><th>Operator / measure</th></tr>
+<tr><td>D01 · QLT-BLUR</td><td>Blur</td><td>Edge band</td><td>Variance of the Laplacian (also Tenengrad and the FFT high-frequency ratio as features)</td></tr>
+<tr><td>D02 · QLT-NOISE</td><td>Noise</td><td>Background</td><td>Immerkær σ: <span class="formula">σ = √(π/2) · Σ|I∗N| / (6(W−2)(H−2))</span>, N = [[1,−2,1],[−2,4,−2],[1,−2,1]]</td></tr>
+<tr><td>D03 · QLT-EXPO</td><td>Exposure</td><td>Product</td><td>Mean L* of the product; clipped-pixel share</td></tr>
+<tr><td>D04 · QLT-CONTRAST</td><td>Low contrast</td><td>Product</td><td>L* spread between the 5th and 95th percentiles</td></tr>
+<tr><td>D05 · CLR-CAST</td><td>Colour cast</td><td>Background</td><td>Background chroma √(a*² + b*²), which should be about 0</td></tr>
+<tr><td>D06 · BG-01</td><td>Background not white</td><td>Background</td><td>Share of background pixels within ΔE 3 of white</td></tr>
+<tr><td>D07 · FRM-01</td><td>Framing</td><td>Mask</td><td>Product's longest side / image's longest side</td></tr>
+<tr><td>D08 · RES-01</td><td>Resolution</td><td>Original</td><td>Longest side (px) of the upload</td></tr>
+<tr><td>D09 · CNT-TEXT</td><td>Text / watermark</td><td>Background</td><td>Morphological gradient (dilation − erosion) → Otsu → closing joins letters → component filter; stroke density on the background</td></tr>
+<tr><td>D10 · CNT-BORDER</td><td>Border</td><td>Image edges</td><td>Detected border width (px)</td></tr>
+<tr><td>D11 · QLT-JPEG</td><td>JPEG artefacts</td><td>Original</td><td>8×8 DCT quantisation-step estimate → JPEG quality number</td></tr>
+</table>
+<p class="small">IDs and measures as defined in <code>src/shelfready/inspect.py</code>; the operators are in <code>src/shelfready/measure/</code>.</p></div>
+<div class="box ask"><span class="tag t-ask">IF ASKED</span>
+<p class="q">Which checks are strongest and weakest?</p><p class="a">"Strongest: background whiteness, noise, colour cast, framing, resolution and border, all with near-perfect separation. Weakest: text, because products carry their own printed text, and exposure, because a dark product and an underexposed photo look the same without a reference."</p>
+<p class="q">What is the 'clean-catalogue range'?</p><p class="a">"The 1st to 99th percentile of that measurement over clean training images. It gives every number context: inside the range is normal."</p>
+<p class="q">How does the JPEG check work?</p><p class="a">"JPEG rounds every 8×8 block's DCT coefficients to multiples of a quantisation step. If I take the DCT of the decoded image on the right grid, the coefficients still cluster on those multiples. I find the grid alignment, estimate the step per coefficient, and convert it back to a libjpeg quality number. It must use the original, because resizing destroys the 8×8 grid."</p>
+<p class="q">Why variance of the Laplacian?</p><p class="a">"The Laplacian measures local curvature of intensity. A sharp image has many strong positive and negative responses, so high variance. Blur is a low-pass filter, so the responses shrink and the variance drops."</p></div>
+
+<h3>Tab 5 · Decide: scores + policy (USP 4)</h3>
+<div class="box do"><span class="tag t-do">DO</span>The score table with bars and the profile columns, then the verdict and the violation table.</div>
+<div class="box say"><span class="tag t-say">SAY</span>
+<ul>
+<li>"A gradient-boosted tree model, LightGBM, turns the 75 measurements into one score per defect type. A defect is flagged when its score is above a threshold chosen on validation data: the best F1 while at most 5% of clean images are wrongly flagged."</li>
+<li>"Then the <b>marketplace profile</b>, a YAML file, decides which defects count, from which severity, and which may be auto-fixed. That is policy as configuration, my fourth USP."</li>
+<li>"Each violation shows a rule ID, the measured value with its unit, the clean range, the score against the threshold, and a plain message for the seller."</li>
+</ul></div>
+<div class="box ask"><span class="tag t-ask">IF ASKED</span>
+<p class="q">Why not a deep network on the raw pixels?</p><p class="a">"I compared one, ImageNet ResNet-18 features with a classifier. Those features describe <i>what</i> is in the photo, not whether the background is exactly white or how much of the frame the product fills. The small tree model on interpretable DIP measurements was better, macro-F1 0.796. It trains in seconds on a CPU and shows which measurements it relies on."</p>
+<p class="q">Why is the fusion model the deployed one?</p><p class="a">"My rule, fixed before I looked at the test set, was 'deploy the model with the best validation score'. Fusion won on validation. On test it is practically tied with the plain model, 0.790 against 0.796, and I didn't change the rule afterwards."</p>
+<p class="q">Why are there rule baselines?</p><p class="a">"To show that the learned model adds value over hand-set thresholds: rules reach 0.579 product-aware, the model 0.796."</p></div>
+
+<h3>Tab 6 · Fix: classical restoration, in a fixed order</h3>
+<div class="box do"><span class="tag t-do">DO</span>The image after each fix step, left to right. For <code>offwhite_bg.jpg</code> the visible step is background whitening. To show more steps, switch the photo to <code>colour_cast.jpg</code> or <code>noise.jpg</code>.</div>
+<div class="box say"><span class="tag t-say">SAY</span>"The fixes are classical DIP, and the order matters:
+<ol>
+<li>(If JPEG damage is present, it is reported, never repaired.)</li>
+<li>Paint a detected <b>border</b> white.</li>
+<li><b>White balance</b>, using the background as the white reference.</li>
+<li><b>Background whitening</b>: erode the mask slightly, feather it with a Gaussian, and composite the product onto pure white.</li>
+<li><b>Gamma</b> for exposure, <b>contrast stretch</b> for flat images.</li>
+<li><b>Denoise</b>: median filter for salt-and-pepper noise, non-local means for grain.</li>
+<li><b>Unsharp mask</b>, for mild blur only.</li>
+<li><b>Reframe</b> to 90% fill, centred.</li>
+<li><b>Lanczos upscaling</b> if the resolution is too low."</li>
+</ol>
+"White balance must come before whitening, because whitening erases the reference it needs. Denoising must come before sharpening: sharpening boosts high frequencies, and noise is high-frequency."</div>
+<div class="box dip"><span class="tag t-dip">DIP</span>
+<ul>
+<li><b>White balance (von Kries diagonal model):</b> per-channel gain <span class="formula">g<sub>c</sub> = 255 / mean<sub>background</sub>(c)</span>, so the background becomes neutral white. The baseline is <b>gray-world</b>, which assumes the whole scene averages to grey.</li>
+<li><b>Whitening / alpha compositing:</b> <span class="formula">out = α·I + (1−α)·255</span>, where α is the eroded, Gaussian-feathered mask. Feathering avoids a hard cut-out edge.</li>
+<li><b>Gamma:</b> <span class="formula">out = 255·(in/255)<sup>γ</sup></span>, applied inside the product mask only. <b>Contrast stretch</b> maps the p5–p95 range to the full range.</li>
+<li><b>Median filter:</b> a non-linear filter that replaces each pixel with its neighbourhood median, which is ideal for impulse noise. <b>Non-local means:</b> averages pixels whose surrounding <i>patches</i> look similar; the filter strength h is set from the measured noise σ.</li>
+<li><b>Unsharp mask:</b> <span class="formula">out = I + k·(I − G<sub>σ</sub>∗I)</span>, which adds back the high-pass detail.</li>
+<li><b>Lanczos:</b> windowed-sinc interpolation; it is sharper than bicubic when upscaling.</li>
+</ul></div>
+<figure><img src="{{rootfile:reports/figures/restoration_before_after.png}}" style="max-height:70mm"><figcaption>Restoration examples, before and after.</figcaption></figure>
+<div class="box ask"><span class="tag t-ask">IF ASKED</span>
+<p class="q">Proof that the order matters?</p><p class="a">"On blur-plus-noise images, denoise-then-sharpen reaches 32.2 dB PSNR, against 29.9 dB for sharpen-then-denoise."</p>
+<p class="q">Why background white balance instead of gray-world?</p><p class="a">"Gray-world assumes the scene averages to grey, but a product photo is mostly one product colour, so gray-world invents a cast. On my test images, background white balance reached 34.7 dB against 25.5 dB for gray-world."</p>
+<p class="q">Why aren't text and watermarks removed?</p><p class="a">"A watermark often means the photo belongs to someone else. Removing it would hide a possible copyright problem, so the system rejects and shows where the text is."</p>
+<p class="q">Why isn't JPEG damage fixed?</p><p class="a">"I measured five deblocking filters. The best gained only about half a dB, because detail that quantisation removed can't be restored. The seller is asked for the original file."</p></div>
+
+<h3>Tab 7 · Re-verify: prove the fix (USP 3)</h3>
+<div class="box do"><span class="tag t-do">DO</span>Before and after images, then the table of measured values before and after.</div>
+<div class="box say"><span class="tag t-say">SAY</span>"This is my third USP. The fixed image goes through the <i>entire</i> inspection again. It counts as AUTO_FIXED only if it now passes. Otherwise it is REJECT, with the remaining reason. On 360 test images, <b>83%</b> of attempted fixes passed re-inspection, and the average PSNR against the clean original rose from <b>24.3 dB to 35.5 dB</b>."</div>
+<div class="box ask"><span class="tag t-ask">IF ASKED</span><p class="q">An example where re-verification caught a problem?</p><p class="a">"Reframing a tiny product enlarges it about three times, and that can make it blurred. Re-inspection catches the blur and rejects the photo instead of shipping it."</p>
+<p class="q">What is PSNR?</p><p class="a">"Peak signal-to-noise ratio, 10·log₁₀(255² / MSE), in dB. Higher means closer to the clean original."</p></div>
+
+<h3>Tab 8 · Report card</h3>
+<div class="box say"><span class="tag t-say">SAY</span>"Everything ends in one JSON report card: the verdict, the violations with values and messages, the fixes applied, and the timings. The command-line tool, this web demo and the HTTP API all produce exactly the same card, because they share one code path."</div>
+
+<!-- ---------- USE CASE ---------- -->
+<h2 class="pb">6 · Live demo, part B: the real-world use case (1.5 min)</h2>
+<div class="box do"><span class="tag t-do">DO</span>Sidebar → <b>Seller upload</b> → keep "Use the 10 demo photos" on. (You could also drag in your own phone photo, but only if you have tested it beforehand.)</div>
+<div class="box say"><span class="tag t-say">SAY</span>
+<ul>
+<li>"This is how ShelfReady solves the problem statement for a seller. Before listing, the seller drops in all their product photos at once."</li>
+<li><b>Point at the counters:</b> "Ten photos: three are ready to list as they are, five were fixed automatically, and two need a new photo."</li>
+<li><b>Scroll the list:</b> "Rejections are listed first, each with its evidence and a plain instruction, such as 're-shoot on plain white'. Fixed photos show before and after."</li>
+<li><b>Point at the downloads:</b> "With one click the seller downloads only the listing-ready images, the originals that passed plus the fixed copies, with a CSV summary. A catalogue team would use the same engine through the command line or the HTTP API."</li>
+</ul></div>
+<figure><img src="{{rootfile:out/demo/offwhite_bg/panel.png}}" style="max-height:80mm"><figcaption>Backup: the ready-made report card for offwhite_bg.jpg (out/demo/offwhite_bg/panel.png).</figcaption></figure>
+<div class="box ask"><span class="tag t-ask">IF ASKED</span><p class="q">Why was <code>coloured_bg.jpg</code> rejected and not fixed?</p><p class="a">"Its mask confidence was below the 0.7 threshold. Whitening with an uncertain mask would cut into the product, so the safe decision is to reject with a reason. Safety comes before automation."</p>
+<p class="q">How would a company deploy it?</p><p class="a">"As an HTTP service: <code>python -m shelfready serve</code> starts a FastAPI endpoint. Upload a photo to <code>/inspect</code> and get the report card back. It runs on CPU."</p></div>
+
+<h3>7. Live demo, part C: policy as config (45 s)</h3>
+<div class="box do"><span class="tag t-do">DO</span>Sidebar → <b>Compare profiles</b> → <code>offwhite_bg.jpg</code>, then <code>coloured_bg.jpg</code>.</div>
+<div class="box say"><span class="tag t-say">SAY</span>"Here is the same photo under three illustrative marketplace profiles. The off-white background is <b>fixed</b> under the strict main-image profile but <b>passes</b> the fashion and secondary-image profiles, which allow a light studio background. The coloured background is <b>rejected</b> for a main image but <b>passes</b> as a secondary lifestyle image. Changing the policy means editing a YAML file, not the code."</div>
+
+<h3>8. Results (1 min)</h3>
+<div class="box do"><span class="tag t-do">DO</span>Sidebar → <b>Results dashboard</b>, or the dashboard slide.</div>
+<div class="box say"><span class="tag t-say">SAY</span>
+<ul>
+<li>"On the held-out test set, the model on DIP measurements reaches <b>macro-F1 0.796</b>. It catches <b>87.5%</b> of defects while wrongly flagging only <b>2.9%</b> of clean images."</li>
+<li>"Product-aware measurement beats whole-image measurement: <b>0.502 → 0.579</b> for rules and <b>0.709 → 0.770</b> for the model."</li>
+<li>"Segmentation: hybrid IoU <b>0.91</b> on synthetic composites."</li>
+<li>"Fixes: <b>83%</b> pass re-inspection, and PSNR rises from <b>24.3 to 35.5 dB</b>."</li>
+<li>"It processes about <b>35 images a minute on a laptop CPU</b>, with no GPU."</li>
+</ul></div>
+
+<h3>9. Limitations and future work (45 s)</h3>
+<div class="box say"><span class="tag t-say">SAY</span>
+<ul>
+<li>"<b>Text</b> detection is my weakest check, because products carry real packaging text. Next step: compare with a learned text detector."</li>
+<li>"<b>Exposure</b> can't be judged reliably from a single photo without a reference."</li>
+<li>"<b>Real cluttered photos</b> are harder to segment: IoU 0.91 on synthetic composites against 0.58 on real photos."</li>
+<li>"<b>The decision test on real photos is pending.</b> The 103 real photos still need hand labels, and the labelling tool is built into the app."</li>
+<li>"<b>The profiles are illustrative</b>, modelled on public seller guidelines, not official marketplace rules."</li>
+</ul></div>
+
+<h3>10. Closing (15 s)</h3>
+<div class="box say"><span class="tag t-say">SAY</span>"To summarise: ShelfReady <b>segments first and then measures</b>, so every decision is product-aware and comes with pixel-level evidence. It repairs photos with classical DIP, and only calls a photo fixed after a second inspection. The whole pipeline is reproducible with one command, <code>python scripts/run_all.py</code>, and covered by 117 automated tests. Thank you. I'm happy to take questions."</div>
+
+<!-- ============================== PART C ============================== -->
+<h2 class="pb">Part C · Doubt clinic: questions and answers</h2>
+
+<h3>DIP fundamentals</h3>
+<p class="q">What is the difference between point, neighbourhood and global operations in your pipeline?</p><p class="a">"Point: gamma, white-balance gains, thresholding. Neighbourhood: Laplacian, Canny, median, morphology, Immerkær, unsharp mask. Global: histograms, the FFT, connected components, percentiles."</p>
+<p class="q">Linear vs non-linear filters?</p><p class="a">"Gaussian, Laplacian, the Immerkær kernel and unsharp masking are linear convolutions. Median, morphology and non-local means are non-linear. The median preserves edges and removes impulse noise, which a linear blur cannot do."</p>
+<p class="q">Spatial vs frequency domain?</p><p class="a">"Most of my processing is spatial. The frequency domain appears twice: the FFT high-frequency ratio for blur, and the 8×8 block DCT for JPEG analysis."</p>
+<p class="q">What is aliasing, and where do you avoid it?</p><p class="a">"Frequencies above half the sampling rate fold back as false patterns. I avoid it by area-averaging when downsampling, and by measuring JPEG on the original grid."</p>
+<p class="q">Why Lab rather than HSV for distance?</p><p class="a">"HSV hue is circular and unstable for near-white pixels, where saturation is close to 0. Lab distance is roughly perceptual and well defined for whites."</p>
+<p class="q">What is a structuring element, and how did you choose its size?</p><p class="a">"It is the shape the morphology operations slide over the mask. Larger closes bigger gaps but rounds off thin parts. I picked the 11 px ellipse with an ablation on validation data, shown in the report's structuring-element figure."</p>
+
+<h3>Design and methodology</h3>
+<p class="q">Why synthetic defects?</p><p class="a">"They give an exact label, the severity, and the clean original. The original is needed to measure detection by severity and to compute PSNR after a fix. Real photos are kept as a separate test."</p>
+<p class="q">What is data leakage, and how did you avoid it?</p><p class="a">"If variants of the same product were in both training and test, a model could recognise the product instead of the defect. I split by product ID."</p>
+<p class="q">How were the thresholds chosen?</p><p class="a">"All on the validation split: the segmentation ΔE, the hybrid τ = 0.7, the confidence gate and the decision thresholds, at the best F1 with at most a 5% false-reject budget. The test set was used only once, for the reported numbers."</p>
+<p class="q">What did you build yourself, and what is pretrained?</p><p class="a">"All the DIP is my own code: segmentation steps, measurements, evidence maps, fixes and evaluation. Pretrained: U²-Net-p for one segmenter, and ResNet-18 features for one compared model. I used an AI coding assistant for pair programming, as stated in the README. Every number comes from the repository's scripts."</p>
+
+<h3>Evaluation metrics</h3>
+<table>
+<tr><th>Metric</th><th>Meaning</th></tr>
+<tr><td>IoU / Dice</td><td>Mask overlap: |A∩B|/|A∪B| and 2|A∩B|/(|A|+|B|); 1 is perfect</td></tr>
+<tr><td>Macro-F1</td><td>F1 = 2PR/(P+R) for each defect type, averaged equally over the ten types, so rare defects count as much as common ones</td></tr>
+<tr><td>Recall / FRR</td><td>Share of defective photos caught (87.5%) / share of clean photos wrongly rejected (2.9%)</td></tr>
+<tr><td>PSNR</td><td>10·log₁₀(255²/MSE) in dB; higher means closer to the clean original</td></tr>
+<tr><td>SSIM</td><td>Compares local luminance, contrast and structure; 0–1, closer to human judgement</td></tr>
+</table>
+
+<h3>Implementation</h3>
+<p class="q">Is it reproducible?</p><p class="a">"One seed in the config, pinned library versions recorded in every results file, and one script, <code>scripts/run_all.py</code>, that regenerates everything. There are 117 automated tests (<code>pytest -q</code>)."</p>
+<p class="q">How fast is it, and what hardware does it need?</p><p class="a">"About 35 images a minute, roughly 1.7 s per image, on a laptop CPU, with a peak memory of about 1.1 GB. No GPU."</p>
+<p class="q">Which libraries?</p><p class="a">"OpenCV and NumPy for the DIP, scikit-image for metrics, LightGBM for the decision model, ONNX Runtime for U²-Net, Streamlit for the demo, and FastAPI for the HTTP service."</p>
+
+<!-- ============================== PART D ============================== -->
+<h2>Part D · If something goes wrong</h2>
+<table>
+<tr><th>Situation</th><th>What to do</th></tr>
+<tr><td>App slow on the first photo</td><td>Say "the models load on the first run" and wait about 5 s. Warming up (Part A) prevents this.</td></tr>
+<tr><td>App crashes or the browser freezes</td><td>Open <code>out/demo/offwhite_bg/panel.png</code>, its <code>evidence/</code> folder and <code>out/demo/summary.csv</code>, and narrate from them. Then continue with the slides.</td></tr>
+<tr><td><code>streamlit</code> not found</td><td>The venv isn't active: run <code>.venv\Scripts\Activate.ps1</code>, or <code>.venv\Scripts\python -m streamlit run app/streamlit_app.py</code>.</td></tr>
+<tr><td>Someone picks <code>text.jpg</code> or <code>low_contrast.jpg</code></td><td>"This one is a known miss. Text is my weakest check, and this contrast reduction is mild enough to stay under the threshold, which is set so that at most 5% of good photos are wrongly rejected. That trade-off is shown in the operating curve on the dashboard."</td></tr>
+<tr><td>Asked for numbers on real photos</td><td>"Real-photo segmentation is measured: IoU 0.58. The real-photo decision test is pending because the 103 photos still need hand labels."</td></tr>
+</table>
+
+<!-- ============================== CHEAT SHEET ============================== -->
+<h2 class="pb">Part E · One-page cheat sheet (keep it beside the laptop)</h2>
+<div class="two">
+<div>
+<h4>Key numbers (test set)</h4>
+<table>
+<tr><td>Macro-F1, model M1 / deployed fusion M3</td><td><b>0.796</b> / 0.790</td></tr>
+<tr><td>Defect recall / false-reject rate</td><td><b>87.5%</b> / <b>2.9%</b></td></tr>
+<tr><td>C1 rules: whole → product-aware</td><td>0.502 → 0.579</td></tr>
+<tr><td>C1 model: whole → product-aware</td><td>0.709 → 0.770</td></tr>
+<tr><td>Hybrid segmentation IoU, synthetic / real</td><td>0.91 / 0.58</td></tr>
+<tr><td>Classical S1 IoU on solid backgrounds</td><td>0.98</td></tr>
+<tr><td>Fix success (re-inspection pass)</td><td>83%</td></tr>
+<tr><td>PSNR before → after the fix</td><td>24.3 → 35.5 dB</td></tr>
+<tr><td>WB: background vs gray-world</td><td>34.7 vs 25.5 dB</td></tr>
+<tr><td>Denoise→sharpen vs sharpen→denoise</td><td>32.2 vs 29.9 dB</td></tr>
+<tr><td>Throughput / peak memory</td><td>35 img/min / about 1.1 GB</td></tr>
+<tr><td>Data</td><td>400 clean ABO → 2,400 synthetic; 103 real</td></tr>
+</table>
+<h4>Key parameters</h4>
+<table>
+<tr><td>Working size</td><td>longest side ≤ 1024 px, INTER_AREA</td></tr>
+<tr><td>Background reference</td><td>median Lab of a 2% border strip</td></tr>
+<tr><td>Segmentation threshold</td><td>ΔE &gt; 5</td></tr>
+<tr><td>Morphology</td><td>open/close with an 11 px ellipse; Canny 30/90</td></tr>
+<tr><td>Hybrid rule</td><td>IoU(S1,S3) ≥ 0.7 → S1, else S3</td></tr>
+<tr><td>Whitening gate</td><td>mask confidence ≥ 0.7</td></tr>
+<tr><td>Edge band</td><td>about 6 px (erode/dilate)</td></tr>
+<tr><td>U²-Net input</td><td>320×320, saliency &gt; 0.5</td></tr>
+<tr><td>Decision threshold</td><td>best F1, ≤ 5% clean flagged</td></tr>
+</table>
+</div>
+<div>
+<h4>Pipeline in 10 words each</h4>
+<ol>
+<li><b>Preprocess:</b> resize (area), keep the original, convert to Lab/HSV/gray.</li>
+<li><b>Segment:</b> ΔE from the border → threshold → open/close + Canny → components → fill; U²-Net; hybrid + confidence.</li>
+<li><b>Regions:</b> erode = product, dilate = background, ring = edge band.</li>
+<li><b>Measure:</b> Laplacian/FFT (blur), Immerkær (noise), ΔE (background), a*b* (cast), L* (exposure), bbox (framing), DCT (JPEG).</li>
+<li><b>Decide:</b> LightGBM scores + YAML profile → PASS / AUTO_FIX / REJECT.</li>
+<li><b>Fix:</b> border → WB → whiten → gamma/stretch → median/NLM → unsharp → reframe → Lanczos.</li>
+<li><b>Re-verify:</b> full inspection again; AUTO_FIXED only if it passes.</li>
+<li><b>Report:</b> JSON card + evidence maps (CLI, web, API).</li>
+</ol>
+<h4>Four USPs</h4>
+<ol>
+<li>Product-aware measurement (segment first).</li>
+<li>Pixel-level evidence for every flag.</li>
+<li>Fix and re-verify loop.</li>
+<li>Marketplace policy as YAML config.</li>
+</ol>
+<h4>Demo click order</h4>
+<ol>
+<li>Pipeline walkthrough · <code>offwhite_bg.jpg</code> · tabs 1→8</li>
+<li>Seller upload · 10 demo photos · downloads</li>
+<li>Compare profiles · offwhite → coloured</li>
+<li>Results dashboard</li>
+</ol>
+<h4>Never</h4>
+<ul><li>Use <code>text.jpg</code> or <code>low_contrast.jpg</code> as success examples.</li>
+<li>Quote real-photo decision accuracy (it is pending).</li>
+<li>Call the profiles official marketplace rules.</li></ul>
+</div></div>
+
+</body></html>
