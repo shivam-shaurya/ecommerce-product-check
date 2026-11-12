@@ -680,6 +680,11 @@ Mask confidence vs true IoU:
 38. **Q: Why don't you deblock and pass the image?** A: I measured five deblocking filters against the image before compression. The best gained about half a dB at quality 30 and nothing at lower qualities. Quantisation removed the detail, and smoothing can't bring it back, so the honest answer is "upload the original".
 
 ## 10. Change log
+### 2026-11-12 — Presenter demo script
+- **What changed:** added `docs/DEMO_SCRIPT.md`: talk track, a tab-by-tab walkthrough of the DIP pipeline with likely questions, and backup plans.
+- **Why:** a final presentation with live questions.
+- **How to verify:** follow §0 of the script and open each app page.
+
 ### 2026-11-12 — Demo rebuilt around the real-world use case and a visible pipeline
 - **What changed:**
   - `app/streamlit_app.py` was rebuilt. There is a new **Seller upload** page: batch check, plain-language results, and a download of listing-ready images plus a summary.
