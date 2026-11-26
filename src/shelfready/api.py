@@ -22,6 +22,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
+from fastapi.responses import RedirectResponse
 
 from shelfready import __version__
 from shelfready.config import PROJECT_ROOT, load_profile
@@ -51,6 +52,11 @@ def decode_upload(data: bytes) -> np.ndarray:
     if bgr is None:
         raise HTTPException(status_code=400, detail="Could not decode the upload as an image.")
     return cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+
+
+@app.get("/", include_in_schema=False)
+def root():
+    return RedirectResponse(url="/docs")
 
 
 @app.get("/health")

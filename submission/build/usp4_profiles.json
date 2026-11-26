@@ -1,0 +1,135 @@
+{
+  "note": "Computed live by shelfready.fix.pipeline.inspect_fix_verify (submission/tools/build_assets.py). Profiles are illustrative, not official marketplace rules.",
+  "image": "data/samples/coloured_bg.jpg",
+  "shown": [
+    "coloured_bg",
+    "offwhite_bg"
+  ],
+  "profiles": [
+    "strict_white_bg",
+    "fashion_catalog",
+    "secondary_lifestyle"
+  ],
+  "verdicts": {
+    "strict_white_bg": {
+      "first_verdict": "REJECT",
+      "final_verdict": "REJECT",
+      "violated_rule_ids": [
+        "BG-01"
+      ],
+      "fixes_applied": []
+    },
+    "fashion_catalog": {
+      "first_verdict": "REJECT",
+      "final_verdict": "REJECT",
+      "violated_rule_ids": [
+        "BG-01"
+      ],
+      "fixes_applied": []
+    },
+    "secondary_lifestyle": {
+      "first_verdict": "PASS",
+      "final_verdict": "PASS",
+      "violated_rule_ids": [],
+      "fixes_applied": []
+    }
+  },
+  "all_candidates": {
+    "coloured_bg": {
+      "strict_white_bg": {
+        "first_verdict": "REJECT",
+        "final_verdict": "REJECT",
+        "violated_rule_ids": [
+          "BG-01"
+        ],
+        "fixes_applied": []
+      },
+      "fashion_catalog": {
+        "first_verdict": "REJECT",
+        "final_verdict": "REJECT",
+        "violated_rule_ids": [
+          "BG-01"
+        ],
+        "fixes_applied": []
+      },
+      "secondary_lifestyle": {
+        "first_verdict": "PASS",
+        "final_verdict": "PASS",
+        "violated_rule_ids": [],
+        "fixes_applied": []
+      }
+    },
+    "offwhite_bg": {
+      "strict_white_bg": {
+        "first_verdict": "AUTO_FIX",
+        "final_verdict": "AUTO_FIXED",
+        "violated_rule_ids": [
+          "BG-01"
+        ],
+        "fixes_applied": [
+          "background_whitening"
+        ]
+      },
+      "fashion_catalog": {
+        "first_verdict": "PASS",
+        "final_verdict": "PASS",
+        "violated_rule_ids": [],
+        "fixes_applied": []
+      },
+      "secondary_lifestyle": {
+        "first_verdict": "PASS",
+        "final_verdict": "PASS",
+        "violated_rule_ids": [],
+        "fixes_applied": []
+      }
+    },
+    "small_product": {
+      "strict_white_bg": {
+        "first_verdict": "AUTO_FIX",
+        "final_verdict": "AUTO_FIXED",
+        "violated_rule_ids": [
+          "FRM-01"
+        ],
+        "fixes_applied": [
+          "reframe"
+        ]
+      },
+      "fashion_catalog": {
+        "first_verdict": "AUTO_FIX",
+        "final_verdict": "AUTO_FIXED",
+        "violated_rule_ids": [
+          "FRM-01"
+        ],
+        "fixes_applied": [
+          "reframe"
+        ]
+      },
+      "secondary_lifestyle": {
+        "first_verdict": "PASS",
+        "final_verdict": "PASS",
+        "violated_rule_ids": [],
+        "fixes_applied": []
+      }
+    },
+    "text": {
+      "strict_white_bg": {
+        "first_verdict": "PASS",
+        "final_verdict": "PASS",
+        "violated_rule_ids": [],
+        "fixes_applied": []
+      },
+      "fashion_catalog": {
+        "first_verdict": "PASS",
+        "final_verdict": "PASS",
+        "violated_rule_ids": [],
+        "fixes_applied": []
+      },
+      "secondary_lifestyle": {
+        "first_verdict": "PASS",
+        "final_verdict": "PASS",
+        "violated_rule_ids": [],
+        "fixes_applied": []
+      }
+    }
+  }
+}
